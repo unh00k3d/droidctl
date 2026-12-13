@@ -2247,7 +2247,7 @@ def _draw_marks(data, state, img, crop):
 # --------------------------------------------------------------------------
 # run: many steps, one process, one session
 # --------------------------------------------------------------------------
-_VAR_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+_VAR_RE = re.compile(r"\$?\$\{([A-Za-z_][A-Za-z0-9_]*)\}")     # $${NAME}: a literal ${NAME}
 
 
 def _run_vars(a):
@@ -2288,6 +2288,8 @@ def _substitute(tokens, values):
     """${NAME} in each token (after shlex, so a value never splits into words). Unknown names fail:
     typing a literal "${PASSWORD}" into a field is never what was meant."""
     def one(m):
+        if m.group(0).startswith("$$"):
+            return m.group(0)[1:]
         if m.group(1) not in values:
             raise UserError(f"unknown variable ${{{m.group(1)}}}", "bad-args",
                             hint="define it with --var/--var-file (or --secret/--secret-file)")
@@ -2347,7 +2349,7 @@ def cmd_run(a):
         except ValueError as e:
             tokens, err = None, str(e)
         sa = None
-        uses_secret = bool(tokens) and any(m.group(1) in secret_names
+        uses_secret = bool(tokens) and any(m.group(1) in secret_names and not m.group(0).startswith("$$")
                                            for t in tokens for m in _VAR_RE.finditer(t))
         if tokens:
             try:

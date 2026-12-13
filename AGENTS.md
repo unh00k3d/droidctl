@@ -321,7 +321,7 @@ Steps stop at the first failure unless `--keep-going`. With `--json` you get
 **Variables and secrets.** `${NAME}` in a step is replaced after quoting is parsed, so a value
 never splits into words. Define names with `--var NAME=VALUE` / `--var-file F`, and secrets with
 `--secret-file F` (one `NAME=VALUE` per line; or `--secret NAME=VALUE`, but argv is visible to
-other local users). An unknown `${NAME}` fails the step with `bad-args`. A secret's value shows as
+other local users). An unknown `${NAME}` fails the step with `bad-args`; write `$${NAME}` to type a literal `${NAME}`. A secret's value shows as
 `***` in every result, error and echoed `cmd`; the daemon log keeps no arguments for `type`/`run`.
 A secret is never typed through the clipboard. Text typed into a password field is hidden from
 `run`'s echo even without `--secret`.

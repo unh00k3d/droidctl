@@ -335,7 +335,7 @@ def _wants_stdin(argv):
         for t in rest:
             if skip:
                 skip = False
-            elif t in ("-d", "--device"):
+            elif t in ("-d", "--device", "--var", "--var-file", "--secret", "--secret-file"):
                 skip = True                   # its value is not a FILE
             elif t == "-" or not t.startswith("-"):
                 files.append(t)

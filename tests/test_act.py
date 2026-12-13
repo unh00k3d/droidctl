@@ -971,5 +971,6 @@ def test_run_variables_substitute_after_shlex_and_unknown_ones_fail(home, monkey
     err = out["results"][0]["error"]
     assert err["kind"] == "bad-args" and "${NOPE}" in err["message"]
     assert act._substitute(["${MSG}", "a${MSG}b"], {"MSG": "two words"}) == ["two words", "atwo wordsb"]
+    assert act._substitute(["$${MSG}", "$${NOPE}"], {"MSG": "x"}) == ["${MSG}", "${NOPE}"]   # escaped
     with pytest.raises(UserError):
         _run(["--var", "1BAD=x", "--step", "back"])

@@ -96,6 +96,8 @@ def home(tmp_path):
     (["run"], True),
     (["run", "-"], True),
     (["run", "-d", "SERIAL"], True),
+    (["run", "--secret-file", "s.env", "--var", "A=1", "--secret", "PW=x", "--var-file", "v"], True),
+    (["run", "--secret-file", "s.env", "flow.txt"], False),
     (["run", "steps.txt"], False),
     (["run", "--step", "tap 4"], False),
     (["snapshot"], False),
@@ -514,3 +516,5 @@ def test_logs_never_carry_typed_text_or_secrets():
         ["run", "--secret", "***", "--step", "***"]
     assert daemon.safe_argv(["run", "--secret=PW=x"]) == ["run", "--secret=***"]
     assert daemon.safe_argv(["tap", "5"]) == ["tap", "5"]
+    assert daemon.safe_argv(["run", "--step", "-d SER type hunter22", "--var", "-x"]) == \
+        ["run", "--step", "***", "--var", "***"]

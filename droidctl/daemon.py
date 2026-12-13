@@ -641,6 +641,7 @@ def _parser():
 # Commands whose arguments may carry what the user typed or a secret (type TEXT, run --step/--secret,
 # proxy URLs with a password): logs keep only their flags.
 _PRIVATE_ARGS = {"type", "run", "proxy"}
+_VALUE_FLAGS = {"--step", "-s", "--var", "--secret", "--to", "--file", "--var-file", "--secret-file"}
 
 
 def command_name(argv):
@@ -662,10 +663,16 @@ def safe_argv(argv):
     cmd = command_name(argv)
     if cmd not in _PRIVATE_ARGS:
         return [proxy.mask(t) for t in argv]
-    out, seen = [], False
+    out, seen, value_next = [], False, False
     for t in argv:
-        if not seen and t == cmd:
+        if value_next:                         # --step/--var/--secret VALUE, even one starting with "-"
+            value_next = False
+            out.append("***")
+        elif not seen and t == cmd:
             seen = True
+            out.append(t)
+        elif seen and t in _VALUE_FLAGS:
+            value_next = True
             out.append(t)
         elif not seen or t.startswith("-"):
             out.append(t.split("=", 1)[0] + ("=***" if "=" in t and t.startswith("-") else ""))
