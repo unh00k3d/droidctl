@@ -1885,6 +1885,102 @@ def cmd_wait(a):
     return out
 
 
+_EXPECT_KEYS = ("checked", "enabled", "focused", "selected", "empty", "value")
+
+
+def cmd_expect(a):
+    """Assert, on the host, from the same snapshot facts the agent reads: the element (a ref or a
+    locator: unique, or a typed error, never a guess) is there, or --gone, and in the asked state.
+    Polls until --timeout; never acts and never saves the screen."""
+    sess = session_for(a)
+    want = {k: getattr(a, k, None) for k in _EXPECT_KEYS if getattr(a, k, None) is not None}
+    if a.gone and want:
+        raise UserError("--gone checks absence: it takes no state (--checked, --value, ...)", "bad-args")
+    if _ref_of(a) is None and not _locator(a):
+        raise UserError("expect needs an element: a ref or a locator (--text/--id/--desc/--role/...)",
+                        "bad-args")
+    if getattr(a, "point", None):
+        raise UserError("expect checks an element, not --point", "bad-args")
+    t0 = time.monotonic()
+    deadline = t0 + max(0.0, a.timeout)
+    while True:
+        verdict = _expect_once(sess, a, want)
+        if verdict["ok"]:
+            ms = round((time.monotonic() - t0) * 1000)
+            what = _expect_what(a, want)
+            out = {"ok": True, "passed": True, "ms": ms, "expected": dict(want, gone=True) if a.gone else want,
+                   "text": f"ok: {what}" + (f" (after {ms} ms)" if ms >= 50 else "")}
+            if verdict.get("element"):
+                out["element"], out["actual"] = verdict["element"], verdict["actual"]
+            return out
+        left = deadline - time.monotonic()
+        if left <= 0:
+            break
+        t = time.monotonic()
+        sess.call("wait_idle", 150, int(min(left, 1.0) * 1000))
+        if time.monotonic() - t < 0.15:
+            time.sleep(min(0.15, max(0.0, deadline - time.monotonic())))
+    what = _expect_what(a, want)
+    data = {"expected": dict(want, gone=True) if a.gone else want, "reason": verdict["reason"]}
+    for k in ("actual", "element"):
+        if verdict.get(k) is not None:
+            data[k] = verdict[k]
+    raise UserError(f"expected {what}: {verdict['why']}", "assertion-failed", data=data,
+                    hint="the screen as it is now: droidctl snapshot")
+
+
+def _expect_what(a, want):
+    ref = _ref_of(a)
+    who = f"[{ref}]" if ref is not None else " ".join(f"{k}={v!r}" for k, v in _locator(a).items())
+    if a.gone:
+        return f"{who} gone"
+    return who + ("" if not want else " " + " ".join(
+        f"{k}={v!r}" if k == "value" else (k if v else f"not {k}") for k, v in want.items()))
+
+
+def _expect_once(sess, a, want):
+    """-> {ok, reason, why, element, actual}. Not found / gone are verdicts here, not errors;
+    `ambiguous` stays an error (which one is meant is the caller's call)."""
+    try:
+        t = resolve_target(sess, a, fast=False)
+    except UserError as e:
+        absent = e.kind == "not-found" or (e.kind == "stale-ref" and (e.data or {}).get("reason") == "gone")
+        if a.gone and (absent or e.kind == "offscreen"):
+            return {"ok": True}
+        if a.gone and e.kind == "ambiguous":  # several still there: not gone (no pick needed)
+            return {"ok": False, "reason": "present", "why": f"{(e.data or {}).get('count')} matches are still "
+                    "on the screen", "element": ((e.data or {}).get("candidates") or [None])[0]}
+        if absent:
+            return {"ok": False, "reason": "missing", "why": "no such element on the screen"}
+        raise
+    elem = t.res.elem if t.res is not None else None
+    if elem is None:                          # in the tree but scrolled out of view: not on the screen
+        if a.gone:
+            return {"ok": True}
+        return {"ok": False, "reason": "offscreen", "why": "it is not in view (scroll-to it first)"}
+    desc = R._describe(elem)
+    if a.gone:
+        return {"ok": False, "reason": "present", "why": "it is still on the screen", "element": desc}
+    actual = S.element_state(elem)
+    if "value" in want and actual.get("password"):
+        raise UserError("a password field's value is hidden: check --filled/--empty instead", "bad-args")
+    for k, v in want.items():
+        have = actual.get(k)
+        if k in ("checked", "empty") and have is None:
+            return {"ok": False, "reason": "no-such-state", "element": desc, "actual": actual,
+                    "why": f"[{elem.ref}] {elem.role} is not " + ("checkable" if k == "checked" else "an input")}
+        if have != v:
+            shown = repr(have) if k == "value" else (k if have else f"not {k}")
+            return {"ok": False, "reason": "state", "element": desc, "actual": actual,
+                    "why": f"[{elem.ref}] {elem.role} {_q_label(elem)} is {shown}"}
+    return {"ok": True, "element": desc, "actual": actual}
+
+
+def _q_label(elem):
+    lab = elem.label_full or ""
+    return f'"{lab[:40]}"' if lab else ""
+
+
 def cmd_mark(a):
     """A marker line in the device's logcat (tag `droidctl`), stamped on the host
     clock too, to cut a capture (logcat, a proxy's history) into steps."""

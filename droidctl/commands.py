@@ -170,6 +170,25 @@ def add_parsers(sub, jsonopt, devopt):
     sp.add_argument("--pkg", metavar="PKG", help="an app window of this package in front")
     sp.add_argument("--timeout", type=float, default=10.0, metavar="S", help="give up after S seconds (10)")
 
+    sp = add("expect", "assert an element's presence and state (checked, enabled, value...); "
+                       "fails with assertion-failed", "cmd_expect")
+    sp.add_argument("target", nargs="?", metavar="REF", help="the element's ref (or use a locator)")
+    _locators(sp, positional=False)
+    sp.add_argument("--checked", dest="checked", action="store_const", const=True,
+                    help="checked / on (a checkbox, switch, toggle)")
+    sp.add_argument("--unchecked", dest="checked", action="store_const", const=False, help="not checked / off")
+    sp.add_argument("--enabled", dest="enabled", action="store_const", const=True, help="enabled")
+    sp.add_argument("--disabled", dest="enabled", action="store_const", const=False, help="disabled")
+    sp.add_argument("--focused", action="store_const", const=True, help="has input focus")
+    sp.add_argument("--selected", action="store_const", const=True, help="selected (a tab, an option)")
+    sp.add_argument("--empty", dest="empty", action="store_const", const=True, help="an input with no text")
+    sp.add_argument("--filled", dest="empty", action="store_const", const=False, help="an input with text")
+    sp.add_argument("--value", metavar="TEXT",
+                    help="exactly this value: an input's text, a slider's current value, or a state description")
+    sp.add_argument("--gone", action="store_true", help="no such element on the screen")
+    sp.add_argument("--timeout", type=float, default=2.0, metavar="S",
+                    help="keep checking for up to S seconds before failing (2; 0 = check once)")
+
     sp = add("mark", "write a marker line to the device's logcat (tag droidctl-mark), to cut captures into steps",
              "cmd_mark")
     sp.add_argument("label", help="the marker text, e.g. 'tap Login'")

@@ -265,6 +265,27 @@ droidctl logs --max 50 --pkg com.example --level W
 
 Waits block on the phone and return the moment the condition holds (no polling).
 
+## Check: `expect`
+
+`expect` asserts that an element is there (or `--gone`) and in a given state, read from the same
+facts its snapshot line shows. It never acts and doesn't save the screen. It keeps checking for
+up to `--timeout` seconds (2; `0` = once), then fails with `assertion-failed`, where
+`data.expected`/`data.actual` say what differed and `data.reason` is `missing`, `present`,
+`offscreen`, `state` or `no-such-state`.
+
+```bash
+droidctl expect --role switch --text "Wi-Fi" --checked --json   # also --unchecked
+droidctl expect 7 --disabled --json                           # --enabled
+droidctl expect --id email --value "a@b.c" --json             # an input's text; --empty / --filled
+droidctl expect --role seekbar --value 50 --json              # a slider's current value
+droidctl expect --text "Saved" --timeout 5 --json             # present (within 5 s)
+droidctl expect --role progress --gone --json                 # absent; several matches = still there
+```
+
+The element is a ref or a locator, resolved like an action's: unique, or a typed error
+(`ambiguous` lists the candidates; add `--role`). A password field's value can't be read:
+check `--filled` instead. Use it in `run` flows to stop on the first unexpected state.
+
 ## Apps
 
 ```bash
@@ -353,7 +374,8 @@ droidctl run --json --secret-file ~/.config/app.secrets \
 
 `droidctl mcp` is a real MCP server (stdio) over the same daemon, with a small tool set
 (`snapshot`, `tap`, `type`, `scroll`, `swipe`, `action`, `key`, `wait`, `launch`, `shot`, `logs`,
-`devices`). `droidctl mcp --install claude|codex|cursor|all` adds it to a client's config.
+`devices`, `doctor`, `diagnose`; read-only ones are annotated so; `DROIDCTL_MCP_TOOLS=a,b,...`
+trims the list). `droidctl mcp --install claude|codex|cursor|all` adds it to a client's config.
 For shell-capable agents the CLI + `droidctl skill install` is the leaner default.
 
 ## Teaching another agent this CLI
@@ -370,6 +392,7 @@ file with the same generated tables); `droidctl skill print` prints it.
 | `bad-args` | the arguments contradict each other or are missing |
 | `not-found` | the thing named does not exist (a file, a binary, an element) |
 | `timeout` | gave up waiting |
+| `assertion-failed` | expect: the element is missing, still there (--gone), or not in the expected state; data.expected and data.actual say which |
 | `missing-dep` | an external tool this command needs is not installed |
 | `connection` | the device agent's socket is unreachable or was closed (forward lost, service not running, or unbound by Appium/uiautomator); with data.maybe_performed the action may already have run: snapshot before repeating it |
 | `unconfirmed` | the previous input may or may not have reached the app (a dropped link or a timeout mid-action), so droidctl refuses more input until a snapshot shows the screen; data.unconfirmed says which call; run snapshot, then repeat only if it did not happen |
@@ -438,6 +461,7 @@ Regenerate with: `python -c 'from droidctl.cli import _command_table; print(_com
 | `hide-keyboard` | `--settle MS --expect-change` | hide the on-screen keyboard (iOS: its Return/Done key; Android: Back) |
 | `press` | `<key> --settle MS --expect-change` | press a key via adb (enter, tab, del, search, KEYCODE_*, or a number; iOS: enter only) |
 | `wait` | `--stable --quiet MS --text TEXT --id ID --desc DESC --role ROLE --gone --exact --activity CLASS --toast TEXT --window TITLE\|PKG --pkg PKG --timeout S` | block on the device until a condition holds, or --idle (event-driven) |
+| `expect` | `[REF] LOCATOR --checked --unchecked --enabled --disabled --focused --selected --empty --filled --value TEXT --gone --timeout S` | assert an element's presence and state (checked, enabled, value...); fails with assertion-failed |
 | `mark` | `<label>` | write a marker line to the device's logcat (tag droidctl-mark), to cut captures into steps |
 | `current` | – | the foreground app/activity and whether the keyboard is shown |
 | `watch` | `--max N --timeout S --events TYPES --all` | pushed device events (clicks, toasts, windows, IME), bounded |

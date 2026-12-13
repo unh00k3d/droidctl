@@ -58,6 +58,7 @@ ERROR_KINDS = {
     "bad-args": "the arguments contradict each other or are missing",
     "not-found": "the thing named does not exist (a file, a binary, an element)",
     "timeout": "gave up waiting",
+    "assertion-failed": "expect: the element is missing, still there (--gone), or not in the expected state; data.expected and data.actual say which",
     "missing-dep": "an external tool this command needs is not installed",
     "connection": "the device agent's socket is unreachable or was closed (forward lost, service not running, or unbound by Appium/uiautomator); with data.maybe_performed the action may already have run: snapshot before repeating it",
     "unconfirmed": "the previous input may or may not have reached the app (a dropped link or a timeout mid-action), so droidctl refuses more input until a snapshot shows the screen; data.unconfirmed says which call; run snapshot, then repeat only if it did not happen",

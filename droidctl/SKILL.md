@@ -54,6 +54,7 @@ droidctl scroll-to --text "Privacy" --json
 droidctl action 4 "Delete" --json            # custom accessibility actions (swipe-to-delete)
 droidctl wait --text "Saved" --timeout 5 --json
 droidctl wait --role progress --gone --json      # after a submit: until the spinner is gone
+droidctl expect --role switch --text "Wi-Fi" --checked --json   # assert a state: assertion-failed if not
 droidctl tap --text "Privacy" --scroll --json   # scroll it into view (its own list/tab strip), then tap
 droidctl mark "step 3: login" --json              # a logcat marker between capture steps
 droidctl launch com.android.settings --json

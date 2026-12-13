@@ -793,6 +793,32 @@ def _finish(e, W):
     e.ann = ann
 
 
+def element_state(e):
+    """An element's state as `expect` checks it, from the same facts its snapshot line shows:
+    {checked: bool|None (not checkable), enabled, focused, selected, empty: bool|None (not an
+    input), password, value: str|None (an input's text, a range's current value, else the
+    state description), error}."""
+    n = e.node
+    chk = e.adopted if e.adopted is not None else (n if n.checkable else None)
+    edit = next((x for x in e.nodes if x.editable), n) if e.role == "input" else None
+    out = {"checked": ("checked" in chk.flags) if chk is not None else None,
+           "enabled": "enabled" in n.flags,
+           "focused": any("focused" in x.flags for x in (e.nodes if edit is None else [edit])),
+           "selected": "selected" in n.flags,
+           "empty": None, "password": False, "value": None,
+           "error": next((x.get("error") for x in e.nodes if x.get("error")), None)}
+    if edit is not None:
+        hint, text = edit.get("hint"), edit.get("text")
+        empty = "showingHint" in edit.flags or not text or bool(hint and text == hint)
+        out.update(empty=empty, password="password" in edit.flags,
+                   value=None if "password" in edit.flags else ("" if empty else text))
+    elif n.raw.get("range"):
+        out["value"] = _fmt_num(n.raw["range"].get("cur", 0))
+    elif n.get("state"):
+        out["value"] = n.get("state")
+    return out
+
+
 def _q(s):
     return s.replace('"', '\\"')
 

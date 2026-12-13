@@ -1052,3 +1052,91 @@ def test_dispatched_is_only_stamped_on_input_commands():
     act.dispatch_reset()
     assert act.stamp_dispatched(UserError("x", "adb"), "install").data is None
     assert act.stamp_dispatched(UserError("x", "adb"), "press").data["dispatched"] == "no"
+
+
+# --- expect: presence and state, from the snapshot's own facts (real trees) ---------
+def expect_args(**kw):
+    base = dict(checked=None, enabled=None, focused=None, selected=None, empty=None, value=None,
+                gone=False, timeout=0.0)
+    base.update(kw)
+    return args(**base)
+
+
+def _expect_fails(**kw):
+    with pytest.raises(UserError) as e:
+        act.cmd_expect(expect_args(**kw))
+    assert e.value.kind == "assertion-failed", e.value
+    return e.value
+
+
+def test_expect_switch_states(home, monkeypatch):
+    s = session(monkeypatch, real("real-settings-display"))
+    out = act.cmd_expect(expect_args(role="switch", text="Adaptive brightness", checked=True))
+    assert out["passed"] and out["actual"]["checked"] is True
+    e = _expect_fails(role="switch", text="Night mode", checked=True)
+    assert e.data["reason"] == "state" and e.data["actual"]["checked"] is False
+    assert "not checked" in str(e)
+    act.cmd_expect(expect_args(role="switch", text="Night mode", checked=False))
+    assert s._client.count("act") == 0 and s._client.count("gesture") == 0   # never acts
+
+
+def test_expect_slider_value_and_not_checkable(home, monkeypatch):
+    session(monkeypatch, real("real-settings-display"))
+    act.cmd_expect(expect_args(role="seekbar", value="4509"))
+    assert _expect_fails(role="seekbar", value="10").data["actual"]["value"] == "4509"
+    assert _expect_fails(role="seekbar", checked=True).data["reason"] == "no-such-state"
+
+
+def test_expect_enabled_and_disabled(home, monkeypatch):
+    session(monkeypatch, real("testapp-disabled_then_enabled"))
+    act.cmd_expect(expect_args(text="Submit", enabled=False))
+    assert _expect_fails(text="Submit", enabled=True).data["actual"]["enabled"] is False
+
+
+def test_expect_inputs(home, monkeypatch):
+    session(monkeypatch, real("testapp-form"))
+    act.cmd_expect(expect_args(text="Name", empty=True))
+    act.cmd_expect(expect_args(text="Email", value="not-an-email", empty=False))
+    assert _expect_fails(text="Email", value="a@b.c").data["actual"]["value"] == "not-an-email"
+
+
+def test_expect_never_reads_a_password(home, monkeypatch):
+    session(monkeypatch, real("testapp-form_compose"))
+    act.cmd_expect(expect_args(text="Password", empty=True))
+    with pytest.raises(UserError) as e:
+        act.cmd_expect(expect_args(text="Password", value="hunter22"))
+    assert e.value.kind == "bad-args"
+
+
+def test_expect_presence_and_gone(home, monkeypatch):
+    session(monkeypatch, real("real-settings-display"))
+    act.cmd_expect(expect_args(role="switch", text="Night mode"))
+    act.cmd_expect(expect_args(text="No such row", gone=True))
+    assert _expect_fails(text="No such row").data["reason"] == "missing"
+    assert _expect_fails(role="switch", text="Night mode", gone=True).data["reason"] == "present"
+    assert _expect_fails(text="Night mode", gone=True).data["reason"] == "present"   # row + switch
+    with pytest.raises(UserError) as e:                      # one of several: never a guess
+        act.cmd_expect(expect_args(role="switch", checked=False))
+    assert e.value.kind == "ambiguous"
+
+
+def test_expect_polls_until_the_screen_gets_there(home, monkeypatch):
+    """--timeout: the row goes away once the device settles (the next real screen)."""
+    s = session(monkeypatch, real("real-settings-display"))
+    nxt = real("real-settings-main")
+
+    def idle(quiet_ms=150, timeout_ms=2000):
+        s._client.current = nxt
+        return {"idle": True, "ms": 1, "events": []}
+    s._client.wait_idle = idle
+    out = act.cmd_expect(expect_args(text="Night mode", gone=True, timeout=2.0))
+    assert out["passed"]
+
+
+def test_expect_in_run_is_typed_and_not_stamped(home, monkeypatch):
+    session(monkeypatch, real("real-settings-display"))
+    out = _run(["--keep-going", "--step", "expect --role switch --text 'Night mode' --unchecked --timeout 0",
+                "--step", "expect --text 'No such row' --timeout 0"])
+    ok, bad = out["results"]
+    assert ok["ok"] and ok["result"]["text"].startswith("ok: ")
+    assert bad["error"]["kind"] == "assertion-failed" and "dispatched" not in bad["error"]["data"]
