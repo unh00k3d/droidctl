@@ -7,10 +7,12 @@ requests/PIL it drags in, ~150 ms) loads only for setup-type work: shell,
 install, creating or removing a forward.
 """
 import collections
+import contextlib
 import json
 import os
 import re
 import socket
+import threading
 import time
 
 from droidctl.core import UserError
@@ -66,12 +68,37 @@ def load_state():
 
 
 def save_state(data):
-    """Write atomically: a crash mid-write must never leave half a JSON file."""
+    """Write atomically: a crash mid-write must never leave half a JSON file. The tmp name is
+    per thread too: the daemon runs requests for several phones at once."""
     os.makedirs(home(), mode=0o700, exist_ok=True)
-    tmp = state_path() + f".{os.getpid()}.tmp"
+    tmp = state_path() + f".{os.getpid()}.{threading.get_ident()}.tmp"
     with open(tmp, "w") as f:
         json.dump(data, f, indent=2)
     os.replace(tmp, state_path())
+
+
+_STATE_LOCK = threading.RLock()
+_STATE_DEPTH = threading.local()
+
+
+@contextlib.contextmanager
+def state_lock():
+    """One read-modify-write of state.json at a time: across the daemon's threads (an RLock)
+    and across processes (`python -m droidctl` next to the daemon: flock). Re-entrant."""
+    with _STATE_LOCK:
+        depth = getattr(_STATE_DEPTH, "n", 0)
+        _STATE_DEPTH.n = depth + 1
+        try:
+            if depth:
+                yield
+                return
+            import fcntl
+            os.makedirs(home(), mode=0o700, exist_ok=True)
+            with open(state_path() + ".lock", "a") as lk:
+                fcntl.flock(lk, fcntl.LOCK_EX)
+                yield
+        finally:
+            _STATE_DEPTH.n = depth
 
 
 def device_state(serial):
@@ -79,15 +106,29 @@ def device_state(serial):
 
 
 def update_device_state(serial, **fields):
-    data = load_state()
-    data["devices"].setdefault(serial, {}).update(fields)
-    save_state(data)
+    with state_lock():
+        data = load_state()
+        data["devices"].setdefault(serial, {}).update(fields)
+        save_state(data)
+
+
+def pop_device_field(serial, key):
+    """Remove one field of a device's record (if it is there) -> its old value."""
+    with state_lock():
+        data = load_state()
+        rec = data["devices"].get(serial)
+        if not rec or key not in rec:
+            return None
+        old = rec.pop(key)
+        save_state(data)
+        return old
 
 
 def clear_device_state(serial):
-    data = load_state()
-    if data["devices"].pop(serial, None) is not None:
-        save_state(data)
+    with state_lock():
+        data = load_state()
+        if data["devices"].pop(serial, None) is not None:
+            save_state(data)
 
 
 # --------------------------------------------------------------------------

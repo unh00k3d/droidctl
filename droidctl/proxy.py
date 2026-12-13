@@ -407,9 +407,7 @@ def _off(a):
     elif rec and rec.get("profile_id"):
         warning = _restore(sess, rec, a.timeout)
     st = call(sess, "status")
-    data = dev.load_state()                     # restored: forget the record
-    data["devices"].get(sess.serial, {}).pop("proxy_restore", None)
-    dev.save_state(data)
+    dev.pop_device_field(sess.serial, "proxy_restore")    # restored: forget the record
     out.update(state=st.get("state"), profile=st.get("profile"),
                restored={k: (rec or {}).get(k) for k in ("state", "profile")},
                restored_from=rec and rec.get("source", "local"))

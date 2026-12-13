@@ -718,9 +718,12 @@ def execute(params):
         ctx = _TL.ctx = _Ctx(args.cmd in READ_ONLY)
         payload, error, code, exited = None, None, 0, False
         clock = Clock()
+        from droidctl import act as act_mod
+        act_mod.dispatch_reset()
         try:
             payload = args.fn(args)
         except UserError as e:
+            act_mod.stamp_dispatched(e, args.cmd)
             error = {"kind": e.kind, "message": str(e)}
             if e.hint:
                 error["hint"] = e.hint

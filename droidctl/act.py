@@ -21,6 +21,7 @@ import os
 import re
 import shlex
 import sys
+import threading
 import time
 
 from droidctl import device as dev
@@ -97,6 +98,21 @@ class Session:
         return (self.info or {}).get("sdk") or 0
 
     def call(self, method, *args, retry=True, **kw):
+        """Input calls (GATED) are refused while the last one's outcome is unknown, and an
+        input call that fails without knowing (a dropped link, a timeout) sets that state."""
+        if method in GATED:
+            _refuse_if_unconfirmed(self.serial)
+        try:
+            out = self._call(method, *args, retry=retry, **kw)
+        except UserError as e:
+            if method in SENDS and ((e.data or {}).get("maybe_performed") or e.kind == "timeout"):
+                _mark_unconfirmed(self.serial, method, e)
+            raise
+        if method in SENDS:
+            _note_sent()
+        return out
+
+    def _call(self, method, *args, retry=True, **kw):
         """A typed AgentClient call (or a raw RPC method); read-only calls reconnect
         once if the link dropped. Actions pass retry=False: never act twice."""
         def go():
@@ -132,6 +148,7 @@ class Session:
         self._state = S.to_state(snap, self.serial, shown=shown)
         self._state_loaded = True
         S.save_state(self.serial, self._state)
+        clear_unconfirmed(self.serial)          # the agent has now seen the screen as it is
         return self._state
 
     # -- device reads
@@ -200,7 +217,10 @@ class Session:
         """`adb shell CMD...` over the server's shell_v2 protocol: stdout, with a real
         exit status. The words are joined with spaces exactly as the adb client
         does, so callers keep quoting what the device shell must not re-split."""
-        return self._run(" ".join(cmd), "shell " + " ".join(cmd[:2]), timeout, check)
+        out = self._run(" ".join(cmd), "shell " + " ".join(cmd[:2]), timeout, check)
+        if cmd and cmd[0] == "input":           # keys/taps sent over adb count as dispatched
+            _note_sent()
+        return out
 
     def logcat(self, *args, timeout=30, check=True):
         """`adb logcat ARGS...`: what the adb client sends (its args quoted, the
@@ -236,6 +256,64 @@ class Session:
 
 
 _SESSIONS = {}
+
+
+# --------------------------------------------------------------------------
+# did the input reach the phone? (data.dispatched, and the `unconfirmed` quarantine)
+# --------------------------------------------------------------------------
+GATED = frozenset({"act", "gesture", "global", "global_action"})    # input into the app
+SENDS = GATED | {"launch", "open_url"}                               # counted as dispatched
+_DISPATCH = threading.local()
+
+
+def dispatch_reset():
+    """Start of one command (or one `run` step)."""
+    _DISPATCH.sent, _DISPATCH.maybe = 0, False
+
+
+def _note_sent():
+    _DISPATCH.sent = getattr(_DISPATCH, "sent", 0) + 1
+
+
+def dispatched():
+    """"no": nothing reached the phone (a refusal before any input: safe to retry as is);
+    "yes": input was sent and answered; "maybe": it may or may not have run (snapshot first)."""
+    if getattr(_DISPATCH, "maybe", False):
+        return "maybe"
+    return "yes" if getattr(_DISPATCH, "sent", 0) else "no"
+
+
+def stamp_dispatched(e, cmd=None):
+    """Add data.dispatched to an action command's error (not to read-only commands')."""
+    from droidctl.daemon import READ_ONLY
+    if cmd in READ_ONLY or cmd is None:
+        return e
+    if isinstance(e, UserError):
+        e.data = dict(e.data or {})
+        e.data.setdefault("dispatched", dispatched())
+    return e
+
+
+def _mark_unconfirmed(serial, method, e):
+    _DISPATCH.maybe = True
+    e.data = dict(e.data or {}, maybe_performed=True, dispatched="maybe")
+    dev.update_device_state(serial, unconfirmed={"method": method, "kind": e.kind, "at": round(time.time(), 3)})
+    if not e.hint:
+        e.hint = "run: droidctl snapshot to see what happened (it also lifts the `unconfirmed` refusal)"
+
+
+def _refuse_if_unconfirmed(serial):
+    st = dev.device_state(serial).get("unconfirmed")
+    if st:
+        raise UserError(f"the last input ({st.get('method')}, {st.get('kind')}) may or may not have reached the "
+                        "app: droidctl won't send more until the screen has been looked at", "unconfirmed",
+                        hint="run: droidctl snapshot (then repeat the action only if it did not happen)",
+                        data={"unconfirmed": st, "dispatched": "no"})
+
+
+def clear_unconfirmed(serial):
+    if dev.device_state(serial).get("unconfirmed"):
+        dev.pop_device_field(serial, "unconfirmed")
 
 
 def get_session(serial, auto_setup=True):
@@ -2388,12 +2466,14 @@ def cmd_run(a):
             sa.no_auto_setup = True
         sa.json = True
         sa.secret_text = uses_secret          # type: a secret never goes through the clipboard
+        dispatch_reset()
         try:
             res = sa.fn(sa)
             line, res = _hide_password(sa, line, res)
             results.append({"step": i, "cmd": line, "ok": not (isinstance(res, dict) and res.get("ok") is False),
                             "result": res})
         except UserError as e:
+            stamp_dispatched(e, sa.cmd)
             error = {"kind": e.kind, "message": str(e)}
             if e.hint:
                 error["hint"] = e.hint

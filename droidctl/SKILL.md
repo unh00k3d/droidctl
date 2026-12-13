@@ -19,7 +19,8 @@ interface; you never need `--help` per command (`droidctl cheat --json` has it a
    position: if the screen changed they fail with `stale-ref` (re-run `snapshot`),
    `ambiguous` (use a more specific locator), `occluded` or `offscreen` (`scroll-to` it).
    `connection` with `data.maybe_performed`: the action may already have run, so
-   `snapshot` before repeating it. **On one screen a ref keeps its number** across
+   `snapshot` before repeating it. Action errors carry `data.dispatched` (`no` = safe to retry,
+   `yes`, `maybe`); after a `maybe`, input fails `unconfirmed` until you `snapshot`. **On one screen a ref keeps its number** across
    snapshots and action results (after a scroll, a deleted row, a changed counter);
    new elements get new numbers, and a number whose element went away is never
    reused. On a new screen numbering starts again at 1.

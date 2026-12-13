@@ -312,3 +312,22 @@ def test_an_agent_that_never_comes_back_is_a_clear_connection_error(monkeypatch)
         with pytest.raises(UserError) as e:
             c.call("tree")
         assert e.value.kind == "connection" and "did not come back" in str(e.value)
+
+
+def test_state_updates_from_many_threads_are_not_lost(tmp_path, monkeypatch):
+    """The daemon serves several phones at once: each read-modify-write of state.json must
+    keep the others' fields (it used one tmp name per process, and no lock)."""
+    import threading
+    from droidctl import device as dev
+    monkeypatch.setenv("DROIDCTL_HOME", str(tmp_path))
+
+    def work(i):
+        for k in range(20):
+            dev.update_device_state(f"S{i}", **{f"k{k}": k})
+    ts = [threading.Thread(target=work, args=(i,)) for i in range(8)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    data = dev.load_state()["devices"]
+    assert all(len(data[f"S{i}"]) == 20 for i in range(8))

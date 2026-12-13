@@ -1052,6 +1052,8 @@ def cmd_snapshot(a):
         shown = not (a.find or a.within is not None) and (
             not unchanged and not changes or (prev or {}).get("shown", True))
         snap_mod.save_state(serial, snap_mod.to_state(snap, serial, shown=shown))
+        from droidctl import act as act_mod
+        act_mod.clear_unconfirmed(serial)      # the screen has been looked at
     shown = snap_mod.select(snap, opts)[:opts.max]
     return {
         "ok": True,
@@ -1393,10 +1395,13 @@ def dispatch(args, mode="inprocess"):
     emits per request itself. Errors funnel through die(), which prints per
     --json and raises SystemExit. Every --json result says where it ran.
     """
+    from droidctl import act as act_mod
     clock = Clock()
+    act_mod.dispatch_reset()
     try:
         payload = args.fn(args)
     except UserError as e:
+        act_mod.stamp_dispatched(e, getattr(args, "cmd", None))
         die(args, e.kind, e, e.hint, getattr(e, "data", None), mode=mode, clock=clock)
     if isinstance(payload, dict):
         payload.setdefault("mode", mode)

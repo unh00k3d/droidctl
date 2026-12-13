@@ -16,6 +16,9 @@ surface as data anytime: `droidctl cheat --json`. (Working *on* droidctl itself?
    by position. When a ref no longer resolves you get a typed error instead of a wrong tap.
    A `connection` error with `data.maybe_performed` means the action may already have run
    (Appium/`uiautomator` briefly unbinds the agent): `snapshot` before repeating it.
+   Every action error carries `data.dispatched`: `no` (nothing reached the phone: fix the
+   target and retry), `yes` (input was sent and answered) or `maybe` (unknown). After a
+   `maybe`, further input fails with `unconfirmed` until a `snapshot` (it lifts the refusal).
 3. **Copy labels verbatim** from the snapshot for `--text`/`--desc`. Don't invent them from a
    screenshot. Prefer refs.
 4. **Batch with `run`**: a multi-step flow in one `run --json` is one process and one device
@@ -369,6 +372,7 @@ file with the same generated tables); `droidctl skill print` prints it.
 | `timeout` | gave up waiting |
 | `missing-dep` | an external tool this command needs is not installed |
 | `connection` | the device agent's socket is unreachable or was closed (forward lost, service not running, or unbound by Appium/uiautomator); with data.maybe_performed the action may already have run: snapshot before repeating it |
+| `unconfirmed` | the previous input may or may not have reached the app (a dropped link or a timeout mid-action), so droidctl refuses more input until a snapshot shows the screen; data.unconfirmed says which call; run snapshot, then repeat only if it did not happen |
 | `no-device` | no device attached, or none matches -d / ANDROID_SERIAL |
 | `adb` | an adb command failed (its own message is passed through) |
 | `not-installed` | the droidctl agent is not installed or its service is not enabled (run: droidctl setup) |

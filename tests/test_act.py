@@ -991,3 +991,41 @@ def test_a_system_snapshot_stays_system_for_actions_and_refs(home, monkeypatch):
     assert res.snap.system and res.handle is not None
     s.save(S.build(t))                                        # a plain snapshot ends it
     assert s.state["system"] is False and not s.build(t).system
+
+
+# --- uncertain input: data.dispatched and the `unconfirmed` quarantine ------------
+def test_a_refusal_before_any_input_says_dispatched_no(home, monkeypatch):
+    session(monkeypatch, real("testapp-overlay_blocker"))
+    out = _run(["--step", "tap --role button"])
+    err = out["results"][0]["error"]
+    assert err["kind"] == "ambiguous" and err["data"]["dispatched"] == "no"
+
+
+def test_input_lost_mid_call_quarantines_until_a_snapshot(home, monkeypatch):
+    """A dropped link mid-tap: the tap may have run. The next input is refused (a second
+    submit is worse than one more snapshot) until the screen has been looked at."""
+    t0 = real("testapp-password")
+    s = session(monkeypatch, t0)
+    lost = UserError("act: the agent's service went away mid-request", "connection",
+                     data={"maybe_performed": True, "method": "act"})
+    s._client.act_replies = [lost]
+    s.close = lambda: None                                 # the fake stands for the reconnected link
+    out = _run(["--keep-going", "--step", "tap --id username", "--step", "tap --id username"])
+    first, second = (r["error"] for r in out["results"])
+    assert first["kind"] == "connection" and first["data"]["dispatched"] == "maybe"
+    assert second["kind"] == "unconfirmed" and second["data"]["dispatched"] == "no"
+    assert s._client.count("act") == 1                     # the second tap never reached the phone
+    s.save(S.build(t0))                                    # what a snapshot does
+    assert "unconfirmed" not in act.dev.device_state("FAKE")
+    act.cmd_tap(args(id="username"))
+    assert s._client.count("act") == 2
+
+
+def test_a_completed_input_says_dispatched_yes(home, monkeypatch):
+    t0 = real("testapp-password")
+    s = session(monkeypatch, t0)
+    s._client.act_replies = [{"performed": True, "tree": t0}] + [UserError("boom", "device")]
+    act.dispatch_reset()
+    act.cmd_tap(args(id="username"))
+    e = act.stamp_dispatched(UserError("later", "no-change"), "tap")
+    assert e.data["dispatched"] == "yes"

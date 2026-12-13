@@ -60,6 +60,7 @@ ERROR_KINDS = {
     "timeout": "gave up waiting",
     "missing-dep": "an external tool this command needs is not installed",
     "connection": "the device agent's socket is unreachable or was closed (forward lost, service not running, or unbound by Appium/uiautomator); with data.maybe_performed the action may already have run: snapshot before repeating it",
+    "unconfirmed": "the previous input may or may not have reached the app (a dropped link or a timeout mid-action), so droidctl refuses more input until a snapshot shows the screen; data.unconfirmed says which call; run snapshot, then repeat only if it did not happen",
     # device and setup
     "no-device": "no device attached, or none matches -d / ANDROID_SERIAL",
     "adb": "an adb command failed (its own message is passed through)",
