@@ -75,3 +75,19 @@ Copyright (c) 2019 danielpaulus. Licensed under the MIT License.
   Not shipped: droidctl downloads its official release (pinned version and sha256) and runs
   it as a separate program for the iPhone without Xcode (droidctl/ios/goios.py). Signing
   there uses its `sign app` (go-codesign, MIT, Copyright (c) 2025 aluedeke).
+
+--------------------------------------------------------------------------------
+Bundled: proxy-app (droidctl/assets/proxy-app.apk)
+Copyright (c) 2026 Enes Bayram. Shipped as a prebuilt APK for `droidctl proxy`; built
+from its own repository. The APK contains these third-party components (licenses checked
+against their upstream LICENSE files on 2026-12-13):
+
+  tun2socks (github.com/xjasonlyu/tun2socks)        MIT, Copyright (c) 2019 Jason Lyu
+  gVisor (gvisor.dev/gvisor)                        Apache License 2.0, The gVisor Authors
+  google/btree (github.com/google/btree)            Apache License 2.0, Google Inc.
+  zap, atomic, multierr (go.uber.org/*)             MIT, Copyright (c) Uber Technologies, Inc.
+  Go standard library and golang.org/x/{mobile,net,sys,sync,time,exp,mod,tools}
+                                                    BSD-3-Clause, Copyright The Go Authors
+  AndroidX (core, activity, compose, lifecycle)     Apache License 2.0, The Android Open Source Project
+  Kotlin standard library, kotlinx.coroutines,
+  kotlinx.serialization                             Apache License 2.0, JetBrains s.r.o.

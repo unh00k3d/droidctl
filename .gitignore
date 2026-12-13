@@ -20,7 +20,7 @@ captures/
 bench/results/*.tmp
 *.log
 
-# built agent APK: not committed; `make apk` builds it, `make dist` ships it in the wheel
+# the agent APK (droidctl/assets/droidctl-agent.apk) IS committed: `make apk` rebuilds it and records .src.sha256; tests/test_packaging.py fails on a stale one
 
 # Xcode per-user and generated state (the iOS runner project)
 xcuserdata/

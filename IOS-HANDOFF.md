@@ -174,7 +174,7 @@ droidctl dump-fixture <name> -d <UDID> --dir tests/fixtures/ios-runner --pkg <bu
 - the interactive *waiting* (a step that needs the user, e.g. locked phone, while a person watches).
 
 ### 7.4 Backlog (gaps found, not yet done)
-- **Splash screens:** an action that leads to a splash settled during the splash (a real app; the welcome screen came ~1 s later). `wait --text` covers it; consider a host-side catch-up like Android's `_catch_up`.
+- ~~**Splash screens:**~~ done: the host-side loading catch-up (`_loading_catch_up`, act.py) covers an action that settles during a splash.
 - **Inline web text** comes as separate runs ("The", "iPhone", "is a line of", [link]…). That costs tokens; consider merging adjacent text runs within a paragraph.
 - **Scrolls in Safari** take ~3.5 s, because its run loop only goes idle 2.5–2.7 s after a drag. The page really does change until then (lazy content), so the wait is real.
 - **Unsupported for now:**
