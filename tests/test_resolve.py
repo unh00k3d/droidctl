@@ -258,3 +258,20 @@ def test_desc_matches_a_description_merged_from_a_child():
     s = _fixture_snap("testapp-buttons_compose")
     assert R.find(s, desc="Settings").elem.ref == 3
     assert R.find(s, desc="settings").elem.ref == 3
+
+
+def test_ambiguous_candidates_say_which_ones_are_covered():
+    """A covered candidate would only be refused `occluded` on the next call: say so in
+    the ambiguous error, but never drop it (which one is meant is the caller's call)."""
+    import json as _json
+    import pathlib as _pl
+    from droidctl import snapshot as _S
+    t = _json.loads((_pl.Path(__file__).parent / "fixtures" / "trees" / "testapp-overlay_blocker.json")
+                    .read_text())["tree"]
+    snap = _S.build(t)
+    with pytest.raises(core.UserError) as e:
+        R.find(snap, role="button")
+    cands = {c["label"]: c for c in e.value.data["candidates"]}
+    assert e.value.kind == "ambiguous" and len(cands) == 2
+    assert cands["Buy"]["covered"] == "view" and "covered" not in cands[None]
+    assert "(covered by the view)" in str(e.value)

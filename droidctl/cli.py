@@ -312,6 +312,10 @@ def cmd_teardown(a):
         if dev.device_state(serial).get("backend") == "uiautomation":
             dev.update_device_state(serial, backend="a11y", ua_port=None)
         return {"ok": True, "serial": serial, "backend": which, "uiautomation": ua}
+    # first, while state.json still holds proxy's local restore record: droidctl's proxy off,
+    # the user's own proxy-app selection back (never fatal: report it and carry on)
+    from droidctl import proxy
+    proxy_res = proxy.teardown_restore(serial)
     restore = dev.device_state(serial).get("restore", {})
     kept, removed = dev.remove_service(dev.get_services(d))
     if removed:
@@ -344,7 +348,7 @@ def cmd_teardown(a):
         if st.get("backend") == "uiautomation":
             dev.update_device_state(serial, backend="uiautomation")
     return {"ok": True, "serial": serial, "backend": which, "service_removed": removed, "services_after": kept,
-            "forward_removed": forward, "uninstalled": uninstalled, "uiautomation": ua}
+            "forward_removed": forward, "uninstalled": uninstalled, "uiautomation": ua, "proxy": proxy_res}
 
 
 def cmd_login(a):
@@ -1308,7 +1312,8 @@ def build_parser():
     sp.set_defaults(fn=cmd_logout, render=render_logout)
 
     sp = sub.add_parser("teardown", parents=[jsonopt, devopt],
-                        help="remove only our service, restore the a11y settings, uninstall the agent "
+                        help="turn droidctl's proxy off (the user's proxy-app selection back), remove only our service, "
+                             "restore the a11y settings, uninstall the agent "
                              "(iPhone: stop and uninstall the runner, and list what it does not undo)")
     sp.add_argument("--keep-apk", action="store_true",
                     help="disable the service but keep the APK installed (iPhone: stop the runner, keep it installed)")

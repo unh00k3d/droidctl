@@ -444,6 +444,34 @@ def _restore(sess, rec, timeout):
     return f"re-selecting {prof['name']} connected it for a moment (proxy-app has no select-only command)"
 
 
+def teardown_restore(serial, timeout=20.0):
+    """`droidctl teardown`: turn droidctl's proxy off and put the user's own proxy-app selection
+    back, like `proxy off`. Best-effort: never raises, never installs anything, never touches a
+    profile other than droidctl-pt. -> {"status": restored|nothing|not-installed|no-answer|error, ...}"""
+    import argparse
+    a = argparse.Namespace(device=serial, no_auto_setup=True, timeout=timeout, json=True)
+    try:
+        sess = _session(a)
+        if installed_version(sess) is None:
+            return {"status": "not-installed"}
+        st, profiles = _read_state(sess)
+        if st is None:
+            return {"status": "no-answer"}
+        if _ours(profiles) is None and _device_record(profiles) is None \
+                and _local_record(serial, None) is None:
+            return {"status": "nothing"}
+        out = _off(a)
+        res = {"status": "restored", "restored": out.get("restored"), "state": out.get("state"),
+               "profile": out.get("profile")}
+        if out.get("warning"):
+            res["warning"] = out["warning"]
+        return res
+    except UserError as e:
+        return {"status": "error", "kind": e.kind, "message": mask(str(e))}
+    except Exception as e:                     # teardown must still remove our service and APK
+        return {"status": "error", "kind": "error", "message": mask(f"{type(e).__name__}: {e}")}
+
+
 def _status(a):
     st = call(_session(a), "status")
     text = f"{st.get('state')} {st.get('profile') or ''} mode={st.get('mode')} apps={','.join(st.get('apps') or [])}"

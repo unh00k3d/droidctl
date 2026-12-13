@@ -316,6 +316,7 @@ class Snap:
     def __init__(self):
         self.pkg = self.activity = self.title = ""
         self.sig = ""
+        self.system = False
         self.keyboard = None          # IME rect or None
         self.dialog = False
         self.degraded = None          # the agent's reason ("timeout", "truncated", "no-root", ...) or None
@@ -369,6 +370,7 @@ def build(tree, activity=None, system=False):
     screen = (0, 0, W, H)
     snap = Snap()
     snap.screen = screen
+    snap.system = bool(system)                   # saved: later builds (actions, refs) keep the bars
     snap.off = scr.get("on") is False            # agent 0.4.1+: PowerManager.isInteractive
     snap.locked = scr.get("locked") is True      # KeyguardManager.isKeyguardLocked
     snap.dump, snap.gen = tree.get("dump"), tree.get("gen")
@@ -1562,7 +1564,10 @@ def to_state(snap, serial=None, shown=True):
              "password": bool,                          # never through the clipboard
              "scroll": [scroll_* actions offered now]}},# a fast-path scroll knows its edges
          "evseq": last agent event seq already reported (toast header), or null,
-         "shown": the agent saw this list in full, not a part (--find, scroll-to)}
+         "shown": the agent saw this list in full, not a part (--find, scroll-to),
+         "system": built with the system bars (snapshot --system): every later build of this
+                   state (an action's result, a ref's resolution) includes them too, until a
+                   plain `snapshot`}
     """
     refs = {str(e.ref): ref_record(e, snap) for e in snap.elements}
     return {"version": 1, "retired": snap.retired,
@@ -1570,7 +1575,8 @@ def to_state(snap, serial=None, shown=True):
             "gen": snap.gen, "sig": snap.sig, "pkg": snap.pkg, "activity": snap.activity,
             "title": snap.title, "screen": list(snap.screen),
             "keyboard": list(snap.keyboard) if snap.keyboard else None,
-            "lines": flat_lines(snap), "refs": refs, "evseq": snap.evseq, "shown": shown}
+            "lines": flat_lines(snap), "refs": refs, "evseq": snap.evseq, "shown": shown,
+            "system": bool(getattr(snap, "system", False))}
 
 
 # --------------------------------------------------------------------------

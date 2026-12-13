@@ -974,3 +974,20 @@ def test_run_variables_substitute_after_shlex_and_unknown_ones_fail(home, monkey
     assert act._substitute(["$${MSG}", "$${NOPE}"], {"MSG": "x"}) == ["${MSG}", "${NOPE}"]   # escaped
     with pytest.raises(UserError):
         _run(["--var", "1BAD=x", "--step", "back"])
+
+
+# --- snapshot --system: later builds keep the bars ---------------------------------
+def test_a_system_snapshot_stays_system_for_actions_and_refs(home, monkeypatch):
+    """Found 2026-10-08: after `snapshot --system` the next action's diff listed every
+    status/navigation-bar element as removed, and their refs stopped resolving."""
+    t = real("real-settings-main")
+    s = session(monkeypatch, t)
+    s.save(S.build(t, system=True))
+    assert s.state["system"] is True
+    post = s.build(t)
+    assert S.diff(s.state, post) == []                       # unchanged, not "- text 10:52" ...
+    sys_ref = next(e.ref for e in post.elements if e.region == "system")
+    res = act.R.resolve_ref(s.state, sys_ref, t)
+    assert res.snap.system and res.handle is not None
+    s.save(S.build(t))                                        # a plain snapshot ends it
+    assert s.state["system"] is False and not s.build(t).system

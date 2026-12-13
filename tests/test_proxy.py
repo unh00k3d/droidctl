@@ -439,3 +439,39 @@ def test_a_tunnel_that_fails_after_connect_fails_fast(phone, capsys):
     r = run(capsys, "proxy", "on", "--app", "com.android.chrome", "--timeout", "30", ok=False)
     assert r["error"]["kind"] == "proxy" and r["error"]["data"]["reason"] == "connect-failed"
     assert r["elapsed_ms"] < 5000
+
+
+
+# --- teardown restores the user's proxy-app too -------------------------------------
+def test_teardown_restore_turns_our_proxy_off_and_restores_the_users_profile(phone, capsys):
+    """'teardown restores everything': droidctl-pt must not outlive droidctl on the phone."""
+    _, app = phone
+    before = app.snapshot()
+    run(capsys, "proxy", "on", "--app", "com.android.chrome")
+    r = proxy.teardown_restore(SERIAL)
+    assert r["status"] == "restored" and r["restored"] == {"state": "connected", "profile": "Work"}
+    assert app.snapshot() == before
+    assert "proxy_restore" not in dev.device_state(SERIAL)
+
+
+def test_teardown_restore_without_our_proxy_touches_nothing(phone, capsys):
+    _, app = phone
+    before = app.snapshot()
+    assert proxy.teardown_restore(SERIAL)["status"] == "nothing" and app.snapshot() == before
+    assert not [l for l in app.broadcasts if "disconnect" in l or "remove" in l or "--es cmd connect" in l]
+
+
+def test_teardown_restores_the_proxy_before_it_forgets_the_phone(phone, capsys, monkeypatch):
+    """The local restore record lives in state.json: the proxy goes first, before the agent is
+    uninstalled and the device state cleared; a proxy error never stops the teardown."""
+    calls = []
+    monkeypatch.setattr(proxy, "teardown_restore", lambda serial: calls.append("proxy") or
+                        {"status": "error", "kind": "proxy", "message": "boom"})
+    monkeypatch.setattr(dev, "stop_ua", lambda serial: None)
+    monkeypatch.setattr(dev, "get_services", lambda d: calls.append("services") or "")
+    monkeypatch.setattr(dev, "remove_service", lambda s: ([], False))
+    monkeypatch.setattr(dev, "remove_forward", lambda serial: False)
+    monkeypatch.setattr(dev, "installed_version", lambda d: None)
+    monkeypatch.setattr(dev, "clear_device_state", lambda serial: calls.append("clear"))
+    r = run(capsys, "teardown")
+    assert calls == ["proxy", "services", "clear"] and r["ok"] and r["proxy"]["status"] == "error"

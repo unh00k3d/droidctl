@@ -195,7 +195,8 @@ def resolve_ref(state, ref, tree, activity=None):
     old = dict(_saved(state, ref))
     if old.get("parent") is not None:
         old["_container_role"] = state["refs"].get(str(old["parent"]), {}).get("role")
-    snap = S.build(tree, activity=activity if activity is not None else state.get("activity") or None)
+    snap = S.build(tree, activity=activity if activity is not None else state.get("activity") or None,
+                   system=bool(state.get("system")))
     S.carry_refs(state, snap)     # the numbers in results and errors are the agent's numbers
     return resolve_in(old, state, snap, ref)
 
@@ -555,7 +556,12 @@ def _ambiguous(msg, elems, tried=None):
     where it is, so look-alikes (two unlabeled buttons) can be told apart and
     named with a spatial locator or --index without another snapshot."""
     cands = [_describe(e) for e in elems[:12]]
-    listing = ", ".join(f"[{c['ref']}] {c['role']} {_q(c['label'] or '')}{_place(c)}" for c in cands[:6])
+    for c, e in zip(cands, elems):
+        if getattr(e, "covered", False):      # a tap on it would be refused `occluded`: say so now
+            c["covered"] = "keyboard" if any(n.kb for n in e.nodes) else "view"
+    listing = ", ".join(f"[{c['ref']}] {c['role']} {_q(c['label'] or '')}{_place(c)}"
+                        + (f" (covered by the {c['covered']})" if c.get("covered") else "")
+                        for c in cands[:6])
     return UserError(f"{msg}: {listing}" + (" …" if len(elems) > 6 else ""), "ambiguous",
                      hint="use a ref from `snapshot`, add --role/--id, a spatial locator "
                           "(--right-of/--below … TEXT), or --index N (0-based, in the order listed)",

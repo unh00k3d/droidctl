@@ -173,9 +173,15 @@ class Session:
         action result shows is the one a later `tap N` resolves. Built without it,
         a result after a scroll showed "Item 16" as [30] while the state saved it as
         [34]: [30] then acted on another element."""
-        snap = S.build(tree)
+        snap = S.build(tree, system=self.system)
         S.carry_refs(self.state, snap)
         return snap
+
+    @property
+    def system(self):
+        """The saved snapshot was taken with --system: build like it, or a diff lists every
+        status/navigation-bar element as removed and their refs stop resolving."""
+        return bool((self.state or {}).get("system"))
 
     # -- adb (setup-type work; lazy adbutils). Only the adb server's protocol, never
     # an `adb` executable: inside a container the server can be a relay to the
@@ -345,11 +351,11 @@ def resolve_target(sess, a, fast=True):
                 return Target(handle=rec["handle"], click=rec.get("click"), dump=rec["dump"],
                               tap=rec.get("tap"), tier=0, via="fast-path", rec=dict(rec, ref=ref))
         tree = sess.tree()
-        _awake(S.build(tree))
+        _awake(S.build(tree, system=sess.system))
         try:
             res = R.resolve_ref(state, ref, tree)
         except UserError as e:
-            raise _locked(e, S.build(tree))
+            raise _locked(e, S.build(tree, system=sess.system))
     else:
         snap = sess.snap(cached=fast)
         _awake(snap)
@@ -752,7 +758,7 @@ def cmd_tap(a):
         # the handler fired twice), so never fall back here; say so instead.
         post_tree = r.get("tree") or sess.tree()
         r["tree"] = post_tree
-        post = S.build(post_tree)
+        post = S.build(post_tree, system=sess.system)
         if S.diff(pre, post) or (pre.get("sig") and pre["sig"] != post.sig):
             return finish(sess, a, "action", r, pre, t)
         return finish(sess, a, "action", r, pre, t,
@@ -782,7 +788,7 @@ def _screen_moved(sess, r, pre):
     tree = (r or {}).get("tree") or sess.tree()
     if r is not None:
         r["tree"] = tree                  # finish() reuses it: no second dump
-    post = S.build(tree)
+    post = S.build(tree, system=sess.system)
     if pre.get("pkg") and post.pkg != pre.get("pkg"):
         return f"the screen is now {post.pkg}"
     if pre.get("sig") and post.sig != pre["sig"]:
@@ -1238,7 +1244,7 @@ def _give_focus(sess, snap, node, want, force):
                           settle={"quiet_ms": 150, "first_ms": 300, "timeout_ms": 1000}, retry=False)
         except UserError:
             continue
-        snap2 = S.build(r.get("tree") or sess.tree())
+        snap2 = S.build(r.get("tree") or sess.tree(), system=sess.system)
         n2 = _refind_field(snap2, want, focused_ok=False)      # never "whichever is focused"
         if n2 is None:
             return False, node, snap
@@ -1270,7 +1276,7 @@ def _readback(sess, want, first_tree=None, tries=6):
         if tree is None:
             time.sleep(0.15)
             tree = sess.tree()
-        snap = S.build(tree)
+        snap = S.build(tree, system=sess.system)
         n = _refind_field(snap, want)
         val = _field_value(n)
         tree = None

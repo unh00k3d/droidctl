@@ -406,7 +406,7 @@ Regenerate with: `python -c 'from droidctl.cli import _command_table; print(_com
 | `setup` | `--ios --team ID --anisette URL --reinstall --backend {a11y,uiautomation} --keep-a11y` | install the agent APK and append its accessibility service (keeps the others); on an iPhone: a guided setup (Trust, Developer Mode, an Apple sign-in) that signs, installs and starts the runner |
 | `login` | `--apple-id EMAIL --team ID --anisette URL --fresh` | (iPhone) sign in to Apple again (setup asks the first time), so droidctl signs and renews the runner itself; asks for the password, and a 2FA code if Apple wants one, in the terminal |
 | `logout` | – | (iPhone) forget droidctl's Apple sign-in (the keychain entry) |
-| `teardown` | `--keep-apk --backend {a11y,uiautomation,all}` | remove only our service, restore the a11y settings, uninstall the agent (iPhone: stop and uninstall the runner, and list what it does not undo) |
+| `teardown` | `--keep-apk --backend {a11y,uiautomation,all}` | turn droidctl's proxy off (the user's proxy-app selection back), remove only our service, restore the a11y settings, uninstall the agent (iPhone: stop and uninstall the runner, and list what it does not undo) |
 | `doctor` | – | check adb, APK, service, socket, peer UID and round-trip latency (iPhone: Xcode, Developer Mode, team, runner, profile expiry, the Mac's sleep) |
 | `diagnose` | `--fix` | explain why the current screen has no readable UI, and what to do (e.g. apps that hide from accessibility services) |
 | `ping` | `--count N` | round trip to the on-device agent |
