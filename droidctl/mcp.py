@@ -43,7 +43,7 @@ TOOLS = [
 ]
 # options a tool must not offer although its command has them (a fix that changes the phone's setup
 # is the user's call in a terminal, never an agent's tool call)
-TOOL_SKIP = {"diagnose": {"fix"}}
+TOOL_SKIP = {"diagnose": {"fix"}, "shot": {"out_path"}}
 # MCP tool annotations (hints for clients deciding what to auto-approve)
 READ_ONLY_TOOLS = {"snapshot", "wait", "shot", "logs", "devices", "doctor", "diagnose"}
 NOT_DESTRUCTIVE = {"scroll", "swipe"}       # move content; never submit, delete or wipe
@@ -66,6 +66,8 @@ Drive an Android phone or an iPhone through its accessibility tree (the same too
 3. Refs are re-resolved against the live screen and never guessed by position. A ref that
    no longer resolves fails with a typed error instead of tapping the wrong thing:
    {kinds}. Re-run `snapshot` on `stale-ref`; use a more specific locator on `ambiguous`.
+   An action error ends with `dispatched: no|yes|maybe`: `no` = nothing reached the phone (retry
+   is safe), `maybe` = it may have run, so `snapshot` first (input fails `unconfirmed` until then).
 4. Copy labels verbatim from the snapshot; never invent them from a screenshot.
 5. `shot` is for pixels only (colours, images, visual bugs); prefer `snapshot`.
 6. Events that happened between your calls (toasts, new windows) are reported on the next
@@ -284,6 +286,9 @@ def result_for(spec, payload, text, code):
     if isinstance(payload, dict) and payload.get("ok") is False and "error" in payload:
         e = payload["error"]
         msg = f"{e.get('kind', 'error')}: {e.get('message', '')}" + (f"\n{e['hint']}" if e.get("hint") else "")
+        disp = (e.get("data") or {}).get("dispatched") if isinstance(e.get("data"), dict) else None
+        if disp:                               # many clients never show structuredContent to the model
+            msg += f"\ndispatched: {disp}"
         return [{"type": "text", "text": msg}], payload, True
     if payload is None and code:
         return [{"type": "text", "text": text or "error"}], None, True
@@ -303,7 +308,8 @@ def result_for(spec, payload, text, code):
 def guide():
     from droidctl.core import ERROR_KINDS
     kinds = ", ".join(f"`{k}`" for k in ("stale-ref", "ambiguous", "occluded", "offscreen", "disabled",
-                                          "no-change", "not-installed", "no-device") if k in ERROR_KINDS)
+                                          "no-change", "unconfirmed", "not-installed", "no-device")
+                      if k in ERROR_KINDS)
     return GUIDE.replace("{kinds}", kinds)
 
 

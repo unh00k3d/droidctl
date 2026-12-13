@@ -203,8 +203,8 @@ reinstalls the same proxy-app version, since that would cut a running VPN.
   values first.
 - `teardown` removes only our entry, restores the original `accessibility_enabled` when ours
   was the only service, removes the forward and uninstalls the agent. Verified on a real
-  phone: the secure settings end up byte-for-byte identical. If `droidctl proxy` is on, it first
-  turns it off like `proxy off` (droidctl-pt removed, the owner's own selection and state back);
+  phone: the secure settings end up byte-for-byte identical. If `droidctl proxy` is on, a full
+  teardown first turns it off like `proxy off` (`--backend a11y` keeps it) (droidctl-pt removed, the owner's own selection and state back);
   that step is best-effort and reported under `proxy`.
 - droidctl never switches or leaves behind a keyboard (IME) and never uninstalls other tools.
   `launch --clear` (which wipes an app's data) is the one destructive option, and it is opt-in.

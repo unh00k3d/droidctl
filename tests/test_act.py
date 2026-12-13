@@ -1029,3 +1029,26 @@ def test_a_completed_input_says_dispatched_yes(home, monkeypatch):
     act.cmd_tap(args(id="username"))
     e = act.stamp_dispatched(UserError("later", "no-change"), "tap")
     assert e.data["dispatched"] == "yes"
+
+
+
+def test_adb_input_is_refused_while_unconfirmed(home, monkeypatch):
+    """`press enter` goes out as adb `input keyevent`: the likeliest double submit must be gated too."""
+    s = session(monkeypatch, real("testapp-password"))
+    sent = []
+    s.shell = act.Session.shell.__get__(s)                 # the real gate, over a recording transport
+    s._run = lambda line, label, timeout, check: sent.append(line) or ""
+    act.dev.update_device_state("FAKE", unconfirmed={"method": "act", "kind": "connection", "at": 1})
+    with pytest.raises(UserError) as e:
+        s.shell("input", "keyevent", "66")
+    assert e.value.kind == "unconfirmed" and sent == []
+    s.shell("getprop", "ro.build.version.sdk")             # not input: never gated
+    act.clear_unconfirmed("FAKE")
+    s.shell("input", "keyevent", "66")
+    assert sent == ["getprop ro.build.version.sdk", "input keyevent 66"]
+
+
+def test_dispatched_is_only_stamped_on_input_commands():
+    act.dispatch_reset()
+    assert act.stamp_dispatched(UserError("x", "adb"), "install").data is None
+    assert act.stamp_dispatched(UserError("x", "adb"), "press").data["dispatched"] == "no"

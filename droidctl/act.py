@@ -217,8 +217,10 @@ class Session:
         """`adb shell CMD...` over the server's shell_v2 protocol: stdout, with a real
         exit status. The words are joined with spaces exactly as the adb client
         does, so callers keep quoting what the device shell must not re-split."""
+        if cmd and cmd[0] == "input":           # adb keys/taps are input too: same refusal
+            _refuse_if_unconfirmed(self.serial)
         out = self._run(" ".join(cmd), "shell " + " ".join(cmd[:2]), timeout, check)
-        if cmd and cmd[0] == "input":           # keys/taps sent over adb count as dispatched
+        if cmd and cmd[0] == "input":           # ... and they count as dispatched
             _note_sent()
         return out
 
@@ -283,10 +285,15 @@ def dispatched():
     return "yes" if getattr(_DISPATCH, "sent", 0) else "no"
 
 
+INPUT_COMMANDS = frozenset({"tap", "long-press", "type", "scroll", "scroll-to", "swipe", "gesture", "action",
+                            "set", "focus", "expand", "collapse", "dismiss", "press", "back", "home",
+                            "hide-keyboard", "recents", "notifications", "quick-settings", "launch",
+                            "open-url", "stop-app"})
+
+
 def stamp_dispatched(e, cmd=None):
-    """Add data.dispatched to an action command's error (not to read-only commands')."""
-    from droidctl.daemon import READ_ONLY
-    if cmd in READ_ONLY or cmd is None:
+    """Add data.dispatched to an input command's error (setup, proxy, install... have their own story)."""
+    if cmd not in INPUT_COMMANDS:
         return e
     if isinstance(e, UserError):
         e.data = dict(e.data or {})

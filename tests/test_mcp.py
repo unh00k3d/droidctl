@@ -221,3 +221,12 @@ def test_the_tool_list_can_be_trimmed():
     assert names == ["snapshot", "tap", "doctor"]
     with pytest.raises(core.UserError):
         mcp.tool_specs(env={mcp.TOOLS_ENV: "snapshot,teardown"})
+
+
+
+def test_read_only_tools_take_no_option_that_writes():
+    specs = {s["name"]: s for s in mcp.tool_specs()}
+    assert "out_path" not in specs["shot"]["inputSchema"]["properties"]
+    blocks, _, _ = mcp.result_for(specs["tap"], {"ok": False, "error": {
+        "kind": "unconfirmed", "message": "m", "data": {"dispatched": "no"}}}, "", 1)
+    assert blocks[0]["text"].endswith("dispatched: no")

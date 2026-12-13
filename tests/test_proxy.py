@@ -475,3 +475,19 @@ def test_teardown_restores_the_proxy_before_it_forgets_the_phone(phone, capsys, 
     monkeypatch.setattr(dev, "clear_device_state", lambda serial: calls.append("clear"))
     r = run(capsys, "teardown")
     assert calls == ["proxy", "services", "clear"] and r["ok"] and r["proxy"]["status"] == "error"
+
+
+
+def test_a_partial_teardown_keeps_the_proxy(phone, capsys, monkeypatch):
+    """`teardown --backend a11y` is the switch to Backend B for an app that hides from the
+    service, often the app whose traffic is being captured: the proxy stays on."""
+    _, app = phone
+    run(capsys, "proxy", "on", "--app", "com.android.chrome")
+    before = app.snapshot()
+    monkeypatch.setattr(dev, "stop_ua", lambda serial: None)
+    monkeypatch.setattr(dev, "get_services", lambda d: "")
+    monkeypatch.setattr(dev, "remove_service", lambda s: ([], False))
+    monkeypatch.setattr(dev, "remove_forward", lambda serial: False)
+    monkeypatch.setattr(dev, "installed_version", lambda d: None)
+    r = run(capsys, "teardown", "--backend", "a11y")
+    assert r["proxy"] == {"status": "kept"} and app.snapshot() == before

@@ -315,8 +315,10 @@ def cmd_teardown(a):
         return {"ok": True, "serial": serial, "backend": which, "uiautomation": ua}
     # first, while state.json still holds proxy's local restore record: droidctl's proxy off,
     # the user's own proxy-app selection back (never fatal: report it and carry on)
+    # Only a full teardown: `--backend a11y` is the switch to Backend B for an app that hides from
+    # the a11y service, often the very app whose traffic the proxy is capturing.
     from droidctl import proxy
-    proxy_res = proxy.teardown_restore(serial)
+    proxy_res = proxy.teardown_restore(serial) if which == "all" else {"status": "kept"}
     restore = dev.device_state(serial).get("restore", {})
     kept, removed = dev.remove_service(dev.get_services(d))
     if removed:
