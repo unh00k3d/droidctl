@@ -504,3 +504,13 @@ def test_every_json_result_and_error_is_timestamped_through_the_daemon(home):
     assert isinstance(p["elapsed_ms"], int)
     e = js(dc(env, "snapshot", "--fixture", "/nonexistent.json", "--json"))
     assert e["ok"] is False and e["t_end"].endswith("Z")
+
+
+def test_logs_never_carry_typed_text_or_secrets():
+    from droidctl import daemon
+    assert daemon.command_name(["-d", "SER", "type", "hunter22"]) == "type"
+    assert daemon.safe_argv(["type", "e5", "hunter22", "--enter"]) == ["type", "***", "***", "--enter"]
+    assert daemon.safe_argv(["run", "--secret", "PW=hunter22", "--step", "type ${PW}"]) == \
+        ["run", "--secret", "***", "--step", "***"]
+    assert daemon.safe_argv(["run", "--secret=PW=x"]) == ["run", "--secret=***"]
+    assert daemon.safe_argv(["tap", "5"]) == ["tap", "5"]

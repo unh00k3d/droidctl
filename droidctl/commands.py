@@ -228,3 +228,9 @@ def add_parsers(sub, jsonopt, devopt):
     sp.add_argument("file", nargs="?", help="a file with one step per line ('-' = stdin)")
     sp.add_argument("--step", action="append", metavar="CMD", help="a step (repeatable), e.g. 'tap 4'")
     sp.add_argument("--keep-going", action="store_true", help="run the remaining steps after a failure")
+    sp.add_argument("--var", action="append", metavar="NAME=VALUE", help="a variable for ${NAME} in steps (repeatable)")
+    sp.add_argument("--var-file", metavar="F", help="variables from a file, one NAME=VALUE per line")
+    sp.add_argument("--secret", action="append", metavar="NAME=VALUE",
+                    help="a secret variable: shown as *** in results, errors and logs (prefer --secret-file: "
+                         "argv is visible to other local users)")
+    sp.add_argument("--secret-file", metavar="F", help="secret variables from a file, one NAME=VALUE per line")

@@ -166,7 +166,7 @@ def _install_stdio():
 # a request needing other values waits until none with different ones runs.
 # --------------------------------------------------------------------------
 _KEEP_ENV = {"DROIDCTL_HOME", "DROIDCTL_IDLE", "DROIDCTL_NO_DAEMON", "DROIDCTL_AUTOSTART"}
-PATH_ARGS = ("file", "out", "out_path", "apk", "dir", "fixture")
+PATH_ARGS = ("file", "out", "out_path", "apk", "dir", "fixture", "var_file", "secret_file")
 CWD_COMMANDS = {"run"}
 
 
@@ -638,6 +638,42 @@ def _parser():
     return _PARSER
 
 
+# Commands whose arguments may carry what the user typed or a secret (type TEXT, run --step/--secret,
+# proxy URLs with a password): logs keep only their flags.
+_PRIVATE_ARGS = {"type", "run", "proxy"}
+
+
+def command_name(argv):
+    """The subcommand of an argv (skipping -d/--device SERIAL and other leading flags), for logs."""
+    skip = False
+    for t in argv:
+        if skip:
+            skip = False
+        elif t in ("-d", "--device"):
+            skip = True
+        elif not t.startswith("-"):
+            return t
+    return "?"
+
+
+def safe_argv(argv):
+    """argv for a log line: no typed text, no secret, no proxy password."""
+    from droidctl import proxy
+    cmd = command_name(argv)
+    if cmd not in _PRIVATE_ARGS:
+        return [proxy.mask(t) for t in argv]
+    out, seen = [], False
+    for t in argv:
+        if not seen and t == cmd:
+            seen = True
+            out.append(t)
+        elif not seen or t.startswith("-"):
+            out.append(t.split("=", 1)[0] + ("=***" if "=" in t and t.startswith("-") else ""))
+        else:
+            out.append("***")
+    return out
+
+
 def execute(params):
     """Run one argv like the CLI would; return {code, stdout, stderr, json, mode, ...}."""
     from droidctl import cli
@@ -687,7 +723,7 @@ def execute(params):
             code = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
             exited = True
         except Exception as e:                # never let one bad request kill the daemon
-            log.error("command %r crashed:\n%s", argv, traceback.format_exc())
+            log.error("command %r crashed:\n%s", safe_argv(argv), traceback.format_exc())
             error = {"kind": "error", "message": f"internal error: {type(e).__name__}: {e}"}
         between = ctx.finish()
         _TL.ctx = None
@@ -908,7 +944,7 @@ class Server:
                     self.inflight -= 1
                 self.last_activity = time.monotonic()
             argv = params.get("argv") or []
-            log.info("run %s %.1fms code=%s", " ".join(argv[:2]), (time.perf_counter() - t0) * 1000,
+            log.info("run %s %.1fms code=%s", command_name(argv), (time.perf_counter() - t0) * 1000,
                      res.get("code"))
             return {"result": res}
         return {"error": {"code": -32601, "message": f"method not found: {method}"}}

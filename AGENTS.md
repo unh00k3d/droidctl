@@ -318,6 +318,19 @@ droidctl run --json flow.txt                     # one step per line (# comments
 Steps stop at the first failure unless `--keep-going`. With `--json` you get
 `{"ok", "steps", "ran", "failed", "results": [{"step", "cmd", "ok", "result"|"error"}]}`.
 
+**Variables and secrets.** `${NAME}` in a step is replaced after quoting is parsed, so a value
+never splits into words. Define names with `--var NAME=VALUE` / `--var-file F`, and secrets with
+`--secret-file F` (one `NAME=VALUE` per line; or `--secret NAME=VALUE`, but argv is visible to
+other local users). An unknown `${NAME}` fails the step with `bad-args`. A secret's value shows as
+`***` in every result, error and echoed `cmd`; the daemon log keeps no arguments for `type`/`run`.
+A secret is never typed through the clipboard. Text typed into a password field is hidden from
+`run`'s echo even without `--secret`.
+
+```bash
+droidctl run --json --secret-file ~/.config/app.secrets \
+  --step 'type --id username ${USER}' --step 'type --id password ${PW} --enter'
+```
+
 ## Daemon (warm connection, cached screen)
 
 - The first droidctl call starts a **background daemon** (you'll see one line on stderr; in
@@ -431,7 +444,7 @@ Regenerate with: `python -c 'from droidctl.cli import _command_table; print(_com
 | `apps` | `--all --filter TEXT` | list installed apps (third-party by default) |
 | `install` | `<apk> --grant` | install an APK (adb install -r; iOS: a .app or .ipa) |
 | `open-url` | `<url> --settle MS --expect-change` | open a URL or deep link (ACTION_VIEW) and settle |
-| `run` | `[file] --step CMD --keep-going` | run many steps in one process and one device session |
+| `run` | `[file] --step CMD --keep-going --var NAME=VALUE --var-file F --secret NAME=VALUE --secret-file F` | run many steps in one process and one device session |
 | `proxy` | `<{setup,on,off,status,log}> --app PKG --to URL --dns {auto,proxy,direct} --timeout S --limit N --failed` | route one app's traffic to a proxy with the bundled proxy-app (a per-app VPN): setup installs it, on/off switch it and restore the user's own profile, status/log pass its JSON through |
 | `daemon` | `<{start,stop,restart,status,logs}> --foreground --lines N` | the background daemon: start, stop, restart, status, logs |
 | `serve` | `--stdio` | bridge the daemon's JSON-RPC over stdin/stdout (not MCP: see `mcp`) |

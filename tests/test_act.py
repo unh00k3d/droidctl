@@ -924,3 +924,52 @@ def test_an_endless_carousel_shows_no_fake_count():
     pager.node.raw["collection"] = {"rows": 1, "cols": 2 ** 31 - 1}
     info = S._list_info(pager)
     assert "2147483647" not in info and "%" not in info
+
+
+# --- run: variables, secrets, and no typed password in the echo -----------------
+def _run(argv):
+    from droidctl import cli
+    a = cli.build_parser().parse_args(["run", *argv])
+    return act.cmd_run(a)
+
+
+def test_run_secret_from_a_file_never_comes_back(home, monkeypatch, tmp_path):
+    """A secret typed into the wrong (plain) field: the field's error echoes the value, the
+    redaction pass must still hide it everywhere in the result."""
+    session(monkeypatch, real("testapp-password"))
+    sec = tmp_path / "secrets"
+    sec.write_text("# test\nPW=hunter22\n")
+    out = _run(["--secret-file", str(sec), "--var", "USER=enes", "--keep-going",
+                "--step", "type --id username ${PW}", "--step", "type --id password ${PW}"])
+    blob = json.dumps(out)
+    assert "hunter22" not in blob
+    assert out["results"][0]["cmd"] == "type --id username ${PW}"    # the echo shows the name
+    pastes = [x for x in out["results"][0]["error"]["data"]["steps"] if x["method"] == "paste"]
+    assert pastes and pastes[0].get("skipped")                       # a secret never hits the clipboard
+
+
+def test_run_redacts_a_secret_the_field_echoes_back(home, monkeypatch):
+    t0 = tree("under_keyboard-a")
+    s = session(monkeypatch, t0)
+    s._client.act_replies = [{"performed": True, "tree": with_text(t0, "hunter22")}]
+    out = _run(["--secret", "PW=hunter22", "--step", "type --id message ${PW}"])
+    assert out["ok"] and "hunter22" not in json.dumps(out)
+    assert out["results"][0]["result"]["value"] == "***"
+
+
+def test_run_hides_a_literal_password_typed_into_a_password_field(home, monkeypatch):
+    s = session(monkeypatch, real("testapp-password"))
+    s._client.act_replies = [{"performed": False, "tree": real("testapp-password")}] + [{"performed": True}] * 5
+    out = _run(["--step", "type --id password hunter22"])
+    assert "hunter22" not in json.dumps(out)
+    assert out["results"][0]["cmd"] == "type --id password ***"
+
+
+def test_run_variables_substitute_after_shlex_and_unknown_ones_fail(home, monkeypatch):
+    session(monkeypatch, real("testapp-password"))
+    out = _run(["--var", "MSG=two words", "--step", "type --id username ${NOPE}"])
+    err = out["results"][0]["error"]
+    assert err["kind"] == "bad-args" and "${NOPE}" in err["message"]
+    assert act._substitute(["${MSG}", "a${MSG}b"], {"MSG": "two words"}) == ["two words", "atwo wordsb"]
+    with pytest.raises(UserError):
+        _run(["--var", "1BAD=x", "--step", "back"])

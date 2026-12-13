@@ -1324,6 +1324,7 @@ def _type(sess, a, t):
         raise UserError("type needs an input element, not --point", "bad-args")
     pre = _pre_lines(sess, t)
     want = _want(t)
+    a.password_field = bool(want["password"])     # run hides this step's text in its echo
     force = _keyboard_force(t, "action")
     if want["password"] and a.append:
         raise UserError("can't --append to a password field: its current value is hidden",
@@ -1371,6 +1372,7 @@ def _type(sess, a, t):
         r = _act(sess, t, action="set_text", args={"text": target}, force=force,
                  settle={"quiet_ms": 150, "first_ms": 400, "timeout_ms": 1500}, a=a)
         want = _want(t) if t.node is not None else want
+        a.password_field = a.password_field or bool(want["password"])
         steps.append({"method": "set_text", "performed": bool(r and r.get("performed"))})
         val, node, snap = _readback(sess, want, (r or {}).get("tree"))
         method, reply = "set_text", r
@@ -1381,6 +1383,8 @@ def _type(sess, a, t):
         pass                                    # no clipboard on iOS: keys into the focused field (3.)
     elif ignored and not ok(val) and node is not None and want["password"]:
         steps.append({"method": "paste", "skipped": "password field: never via the clipboard"})
+    elif ignored and not ok(val) and node is not None and getattr(a, "secret_text", False):
+        steps.append({"method": "paste", "skipped": "a run --secret: never via the clipboard"})
     elif ignored and not ok(val) and node is not None:
         prev = None
         touched = False
@@ -2243,8 +2247,82 @@ def _draw_marks(data, state, img, crop):
 # --------------------------------------------------------------------------
 # run: many steps, one process, one session
 # --------------------------------------------------------------------------
+_VAR_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def _run_vars(a):
+    """--var/--var-file/--secret/--secret-file -> (values, secret names)."""
+    values, secret = {}, set()
+
+    def put(item, where, is_secret):
+        name, eq, value = item.partition("=")
+        name = name.strip()
+        if not eq or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+            raise UserError(f"bad variable {name or item!r} in {where}: expected NAME=VALUE", "bad-args")
+        values[name] = value
+        (secret.add if is_secret else secret.discard)(name)
+
+    def from_file(path, is_secret):
+        flag = "--secret-file" if is_secret else "--var-file"
+        try:
+            with open(path, encoding="utf-8") as f:
+                lines = f.read().splitlines()
+        except OSError as e:
+            raise UserError(f"cannot read {flag} {path}: {e.strerror}", "not-found")
+        for n, ln in enumerate(lines, 1):
+            if ln.strip() and not ln.lstrip().startswith("#"):
+                put(ln, f"{flag} line {n}", is_secret)
+
+    if getattr(a, "var_file", None):
+        from_file(a.var_file, False)
+    for item in getattr(a, "var", None) or ():
+        put(item, "--var", False)
+    if getattr(a, "secret_file", None):
+        from_file(a.secret_file, True)
+    for item in getattr(a, "secret", None) or ():
+        put(item, "--secret", True)
+    return values, secret
+
+
+def _substitute(tokens, values):
+    """${NAME} in each token (after shlex, so a value never splits into words). Unknown names fail:
+    typing a literal "${PASSWORD}" into a field is never what was meant."""
+    def one(m):
+        if m.group(1) not in values:
+            raise UserError(f"unknown variable ${{{m.group(1)}}}", "bad-args",
+                            hint="define it with --var/--var-file (or --secret/--secret-file)")
+        return values[m.group(1)]
+    return [_VAR_RE.sub(one, t) for t in tokens]
+
+
+def _redact(obj, secrets):
+    """Replace every secret value with *** in a result tree (longest first, so one secret that
+    contains another is hidden whole)."""
+    if not secrets:
+        return obj
+    if isinstance(obj, str):
+        for v in secrets:
+            obj = obj.replace(v, "***")
+        return obj
+    if isinstance(obj, dict):
+        return {k: _redact(v, secrets) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_redact(v, secrets) for v in obj]
+    return obj
+
+
+def _hide_password(sa, line, obj):
+    """A `type` step that went into a password field: its text leaves neither the echo nor the result."""
+    text = getattr(sa, "content", None)
+    if sa.cmd == "type" and getattr(sa, "password_field", False) and isinstance(text, str) and text:
+        return _redact(line, [text]), _redact(obj, [text])
+    return line, obj
+
+
 def cmd_run(a):
     from droidctl import cli
+    values, secret_names = _run_vars(a)
+    secrets = sorted({values[n] for n in secret_names if values[n]}, key=len, reverse=True)
     if a.step:
         raw = a.step
     else:
@@ -2269,6 +2347,18 @@ def cmd_run(a):
         except ValueError as e:
             tokens, err = None, str(e)
         sa = None
+        uses_secret = bool(tokens) and any(m.group(1) in secret_names
+                                           for t in tokens for m in _VAR_RE.finditer(t))
+        if tokens:
+            try:
+                tokens = _substitute(tokens, values)
+            except UserError as e:
+                results.append({"step": i, "cmd": line, "ok": False,
+                                "error": {"kind": e.kind, "message": str(e), "hint": e.hint}})
+                failed += 1
+                if not a.keep_going:
+                    break
+                continue
         if tokens:
             with contextlib.redirect_stderr(io.StringIO()):
                 try:
@@ -2289,8 +2379,10 @@ def cmd_run(a):
         if hasattr(a, "no_auto_setup") and a.no_auto_setup:
             sa.no_auto_setup = True
         sa.json = True
+        sa.secret_text = uses_secret          # type: a secret never goes through the clipboard
         try:
             res = sa.fn(sa)
+            line, res = _hide_password(sa, line, res)
             results.append({"step": i, "cmd": line, "ok": not (isinstance(res, dict) and res.get("ok") is False),
                             "result": res})
         except UserError as e:
@@ -2299,10 +2391,12 @@ def cmd_run(a):
                 error["hint"] = e.hint
             if getattr(e, "data", None):
                 error["data"] = e.data
+            line, error = _hide_password(sa, line, error)
             results.append({"step": i, "cmd": line, "ok": False, "error": error})
             failed += 1
             if not a.keep_going:
                 break
+    results = _redact(results, secrets)
     text = []
     for r in results:
         head = f"── step {r['step']}: {r['cmd']}"

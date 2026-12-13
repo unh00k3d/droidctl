@@ -57,6 +57,7 @@ droidctl tap --text "Privacy" --scroll --json   # scroll it into view (its own l
 droidctl mark "step 3: login" --json              # a logcat marker between capture steps
 droidctl launch com.android.settings --json
 droidctl run --json --step 'launch com.android.settings' --step 'tap --text Display' --step 'snapshot'
+droidctl run --json --secret-file F --step 'type --id password ${PW}'   # secrets show as *** everywhere
 ```
 
 ## Tapping: what the result means
