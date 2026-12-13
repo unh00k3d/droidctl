@@ -35,7 +35,19 @@ TOOLS = [
     ("shot", "shot", "A screenshot of the screen as a JPEG image (downscaled), optionally with ref marks."),
     ("logs", "logs", None),
     ("devices", "devices", None),
+    ("doctor", "doctor", "Check that droidctl can drive the phone: verdict ready|degraded|blocked, the failed "
+                         "checks, and next_steps (commands for the user to run in a terminal)."),
+    ("diagnose", "diagnose", "Why the current screen has no readable UI (apps that hide from accessibility "
+                             "services) and what to do. Read-only here: the fix is `droidctl diagnose --fix` "
+                             "in a terminal."),
 ]
+# options a tool must not offer although its command has them (a fix that changes the phone's setup
+# is the user's call in a terminal, never an agent's tool call)
+TOOL_SKIP = {"diagnose": {"fix"}}
+# MCP tool annotations (hints for clients deciding what to auto-approve)
+READ_ONLY_TOOLS = {"snapshot", "wait", "shot", "logs", "devices", "doctor", "diagnose"}
+NOT_DESTRUCTIVE = {"scroll", "swipe"}       # move content; never submit, delete or wipe
+TOOLS_ENV = "DROIDCTL_MCP_TOOLS"            # comma list: expose only these tools
 GLOBAL_KEYS = ["back", "home", "hide-keyboard", "recents", "notifications", "quick-settings"]
 # options that make no sense for a tool call (shell quoting helpers, output modes)
 SKIP_DESTS = {"help", "json", "stdin", "file", "fixture", "raw", "out", "base64", "no_daemon"}
@@ -59,9 +71,11 @@ Drive an Android phone or an iPhone through its accessibility tree (the same too
 6. Events that happened between your calls (toasts, new windows) are reported on the next
    result under `between_calls`.
 7. Empty screen (a header but no elements, or a `no tree for app window` warning)? The app
-   likely hides its UI from accessibility services (common in banking/finance). Tell the
-   user to run `droidctl diagnose --fix` in a shell (switches to the uiautomation backend
-   and disables the service), then relaunch the app; MCP cannot change the backend itself.
+   likely hides its UI from accessibility services (common in banking/finance). `diagnose`
+   says why; to fix it, tell the user to run `droidctl diagnose --fix` in a shell (switches to
+   the uiautomation backend and disables the service), then relaunch the app; MCP cannot change
+   the backend itself. Anything else failing (`not-installed`, `connection`): run `doctor` and
+   pass its `next_steps` to the user.
 8. iPhone: there is no system Back (`key back` taps the screen's own back button, or fails);
    `key hide-keyboard` closes the keyboard; web content that loads after the screen settles
    needs `wait {text: ...}`. A first use needs `droidctl setup` in a terminal (it guides you).
@@ -99,21 +113,47 @@ def _prop(action):
     return p
 
 
-def _fields(sp):
+def _fields(sp, tool=None):
     """[(dest, action, positional?)] of a subparser, minus what tools don't take."""
     out = []
+    skip = SKIP_DESTS | TOOL_SKIP.get(tool, set())
     for a in sp._actions:
-        if a.dest in SKIP_DESTS:
+        if a.dest in skip:
             continue
         out.append((a.dest, a, not a.option_strings))
     return out
 
 
-def tool_specs():
-    """[{name, command, description, inputSchema}] generated from the parser."""
+def annotations(name):
+    """MCP tool annotations: read-only tools only look; the rest give input to the phone's apps,
+    which can submit, delete or (launch --clear) wipe, so they are destructive unless listed."""
+    if name in READ_ONLY_TOOLS:
+        return {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True}
+    return {"readOnlyHint": False, "destructiveHint": name not in NOT_DESTRUCTIVE, "idempotentHint": False}
+
+
+def wanted_tools(env=None):
+    """DROIDCTL_MCP_TOOLS=snapshot,tap,... -> that set (unknown names are an error); unset -> None (all)."""
+    raw = (os.environ if env is None else env).get(TOOLS_ENV, "").strip()
+    if not raw:
+        return None
+    names = {n.strip() for n in raw.split(",") if n.strip()}
+    unknown = names - {t[0] for t in TOOLS}
+    if unknown:
+        from droidctl.core import UserError
+        raise UserError(f"{TOOLS_ENV}: unknown tool(s) {', '.join(sorted(unknown))}", "bad-args",
+                        hint="tools: " + ", ".join(t[0] for t in TOOLS))
+    return names
+
+
+def tool_specs(env=None):
+    """[{name, command, description, inputSchema, annotations}] generated from the parser."""
     choices, helps = _subparsers()
+    keep = wanted_tools(env)
     specs = []
     for name, command, desc in TOOLS:
+        if keep is not None and name not in keep:
+            continue
         if name == "key":
             if not any(k in choices for k in GLOBAL_KEYS + ["press"]):
                 continue
@@ -122,13 +162,14 @@ def tool_specs():
                                                          "quick-settings, enter, tab, del, search, KEYCODE_* or a number"},
                 "device": {"type": "string", "description": "device serial (default: the only attached device)"}},
                 "required": ["key"]}
-            specs.append({"name": name, "command": None, "description": desc, "inputSchema": schema})
+            specs.append({"name": name, "command": None, "description": desc, "inputSchema": schema,
+                          "annotations": annotations(name)})
             continue
         sp = choices.get(command)
         if sp is None:
             continue                          # not in this build's registry
         props, required = {}, []
-        for dest, action, positional in _fields(sp):
+        for dest, action, positional in _fields(sp, name):
             props[dest] = _prop(action)
             if positional and action.nargs not in ("?", "*"):
                 required.append(dest)
@@ -137,7 +178,7 @@ def tool_specs():
             schema["required"] = required
         specs.append({"name": name, "command": command,
                       "description": desc or (helps.get(command) or "").capitalize(),
-                      "inputSchema": schema})
+                      "inputSchema": schema, "annotations": annotations(name)})
     return specs
 
 
@@ -172,13 +213,13 @@ def build_argv(spec, args):
         return argv + ["--json"]
     choices, _ = _subparsers()
     sp = choices[spec["command"]]
-    known = {dest: (action, positional) for dest, action, positional in _fields(sp)}
+    known = {dest: (action, positional) for dest, action, positional in _fields(sp, spec["name"])}
     unknown = set(args) - set(known)
     if unknown:
         raise UserError(f"{spec['name']}: unknown argument(s) {', '.join(sorted(unknown))}", "bad-args")
     import argparse
     positionals, options = [], []
-    for dest, action, positional in _fields(sp):
+    for dest, action, positional in _fields(sp, spec["name"]):
         if dest not in args or args[dest] is None:
             continue
         v = args[dest]
@@ -285,7 +326,11 @@ def build_server(backend=None):
     async def list_tools(ctx, params):
         return types.ListToolsResult(tools=[
             types.Tool(name=s["name"], description=s["description"], input_schema=s["inputSchema"],
-                       output_schema=output_schema) for s in specs])
+                       output_schema=output_schema,
+                       annotations=types.ToolAnnotations(
+                           read_only_hint=s["annotations"]["readOnlyHint"],
+                           destructive_hint=s["annotations"]["destructiveHint"],
+                           idempotent_hint=s["annotations"]["idempotentHint"])) for s in specs])
 
     async def call_tool(ctx, params):
         spec = by_name.get(params.name)

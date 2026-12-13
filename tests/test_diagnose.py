@@ -93,3 +93,18 @@ def test_every_status_has_a_fix():
         fix = cli._diag_fix(status, others=["com.example/.Svc"])
         assert isinstance(fix, list)
         assert (fix == []) == (status == "ok"), f"{status}: only 'ok' has an empty fix"
+
+
+
+def test_doctor_verdict_and_next_steps():
+    ok = cli.doctor_verdict({"ok": True, "checks": [{"name": "adb", "ok": True, "detail": "x"}]})
+    assert ok["verdict"] == "ready" and ok["next_steps"] == []
+    slow = cli.doctor_verdict({"ok": False, "checks": [{"name": "rtt", "ok": False, "detail": "slow"}]})
+    assert slow["verdict"] == "degraded"
+    bad = cli.doctor_verdict({"ok": False, "checks": [
+        {"name": "apk", "ok": False, "detail": "not installed (run: droidctl setup)"},
+        {"name": "service", "ok": False, "detail": "disabled (run: droidctl setup)"},
+        {"name": "uiautomation", "ok": False, "detail": "one is on (droidctl teardown --backend a11y)"},
+        {"name": "rtt", "ok": None, "detail": "skipped"}]})
+    assert bad["verdict"] == "blocked"
+    assert bad["next_steps"] == ["droidctl setup", "droidctl teardown --backend a11y"]

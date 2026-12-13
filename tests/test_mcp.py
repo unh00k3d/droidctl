@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from droidctl import cli, mcp
+from droidctl import cli, core, mcp
 from tests.fakes import FakeAdb, FakeAgent
 
 pytest.importorskip("mcp.server.lowlevel")
@@ -29,16 +29,17 @@ def test_tool_list_matches_the_command_registry():
     for s in specs.values():
         if s["command"] is None:
             continue
-        fields = {dest for dest, _, _ in mcp._fields(choices[s["command"]])}
+        fields = {dest for dest, _, _ in mcp._fields(choices[s["command"]], s["name"])}
         assert set(s["inputSchema"]["properties"]) == fields, s["name"]
         assert "json" not in fields and "help" not in fields
 
 
 def test_the_small_tool_set_is_all_there():
-    """PLAN.md: snapshot, tap, type, scroll, swipe, action, key, wait, launch, shot, logs, devices."""
+    """PLAN.md: snapshot, tap, type, scroll, swipe, action, key, wait, launch, shot, logs, devices,
+    plus doctor and diagnose (2026-12-13: an MCP-only agent could not tell why it was blocked)."""
     names = [s["name"] for s in mcp.tool_specs()]
     assert names == ["snapshot", "tap", "type", "scroll", "swipe", "action", "key", "wait",
-                     "launch", "shot", "logs", "devices"]
+                     "launch", "shot", "logs", "devices", "doctor", "diagnose"]
 
 
 def test_descriptions_are_short():
@@ -194,3 +195,29 @@ def test_the_first_snapshot_of_a_session_is_full():
     assert mcp.first_snapshot_full(["snapshot", "--json"], seen) == ["snapshot", "--json"]
     assert mcp.first_snapshot_full(["snapshot", "-d", "B", "--json"], seen)[1] == "--full"   # per device
     assert mcp.first_snapshot_full(["tap", "3", "--json"], set()) == ["tap", "3", "--json"]
+
+
+
+def test_every_tool_is_annotated_and_input_tools_are_not_read_only():
+    specs = {s["name"]: s for s in mcp.tool_specs()}
+    for name, s in specs.items():
+        ann = s["annotations"]
+        assert set(ann) == {"readOnlyHint", "destructiveHint", "idempotentHint"}
+        assert ann["readOnlyHint"] == (name in mcp.READ_ONLY_TOOLS)
+    assert specs["tap"]["annotations"]["destructiveHint"] and specs["launch"]["annotations"]["destructiveHint"]
+    assert not specs["scroll"]["annotations"]["destructiveHint"]
+
+
+def test_diagnose_as_a_tool_can_not_fix():
+    """--fix switches the backend and disables our service: the user's call in a terminal."""
+    spec = next(s for s in mcp.tool_specs() if s["name"] == "diagnose")
+    assert "fix" not in spec["inputSchema"]["properties"]
+    with pytest.raises(core.UserError):
+        mcp.build_argv(spec, {"fix": True})
+
+
+def test_the_tool_list_can_be_trimmed():
+    names = [s["name"] for s in mcp.tool_specs(env={mcp.TOOLS_ENV: "snapshot, tap,doctor"})]
+    assert names == ["snapshot", "tap", "doctor"]
+    with pytest.raises(core.UserError):
+        mcp.tool_specs(env={mcp.TOOLS_ENV: "snapshot,teardown"})

@@ -12,6 +12,7 @@ stops it, DROIDCTL_NO_DAEMON=1 never starts one.
 """
 import argparse
 import os
+import re
 import sys
 import time
 
@@ -422,7 +423,36 @@ def render_teardown(p):
         console.print(f"  [dim]other accessibility services kept: {', '.join(p['services_after'])}[/dim]")
 
 
+# a failed check that leaves droidctl working (slower, or nothing to fix): the rest block it
+DOCTOR_DEGRADES = {"daemon", "rtt"}
+_STEP_RE = re.compile(r"\b(droidctl [a-z][\w-]*(?: --?[\w-]+(?: [\w.:-]+)?)*)")
+
+
+def doctor_verdict(res):
+    """doctor's result + verdict (ready | degraded | blocked) and next_steps: the droidctl
+    commands the failed checks name, in order, once each."""
+    checks = res.get("checks") or []
+    failed = [c for c in checks if c.get("ok") is False]
+    if not failed:
+        verdict = "ready"
+    elif all(c["name"] in DOCTOR_DEGRADES for c in failed):
+        verdict = "degraded"
+    else:
+        verdict = "blocked"
+    steps = []
+    for c in failed:
+        detail = c.get("detail") if isinstance(c.get("detail"), str) else ""
+        for m in _STEP_RE.finditer(detail):
+            if m.group(1) not in steps:
+                steps.append(m.group(1))
+    return dict(res, verdict=verdict, next_steps=steps)
+
+
 def cmd_doctor(a):
+    return doctor_verdict(_doctor(a))
+
+
+def _doctor(a):
     """Run every check; a failed check is data, not an exception. ok=false exits 1."""
     checks = []
 
@@ -595,6 +625,9 @@ def render_doctor(p):
         if isinstance(detail, dict):
             detail = "  ".join(f"{k}={v}" for k, v in detail.items()) + " ms"
         console.print(f"{marks[c['ok']]} {c['name']:<13} {detail}", highlight=False)
+    if p.get("verdict"):
+        console.print(f"verdict: {p['verdict']}" + (f"  next: {'; '.join(p['next_steps'])}"
+                                                    if p.get("next_steps") else ""), highlight=False)
     if p.get("not_undone_by_teardown"):
         console.print("[dim]teardown removes droidctl's runner; it does not undo:[/dim]", highlight=False)
         for line in p["not_undone_by_teardown"]:

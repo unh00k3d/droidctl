@@ -171,6 +171,10 @@ Both talk to the same daemon, print the same compact text and use the same error
 - **MCP** for clients without a shell, or when inline screenshots matter:
   `droidctl mcp --install claude|codex|cursor|all` (it keeps your other servers and backs up
   the config file; `--dry-run` shows the change).
+  Every tool carries MCP annotations (`snapshot`, `wait`, `shot`, `logs`, `devices`, `doctor`
+  and `diagnose` are read-only; input tools are marked destructive, except `scroll`/`swipe`), so
+  a client can auto-approve the read-only ones. `DROIDCTL_MCP_TOOLS=snapshot,tap,type,...` in the
+  server's environment exposes only those tools. `diagnose` over MCP never takes `--fix`.
 
 ## Proxying one app's traffic
 
