@@ -1,0 +1,61 @@
+Drop box contents: 138 entries
+Max entries: 1000
+Searching for: system_app_native_crash
+
+========================================
+2026-12-02 11:52:11 system_app_native_crash (text, 1406 bytes)
+Process: com.android.providers.calendar
+PID: 10324
+Flags: 0x3088be45
+Package: com.android.providers.calendar v1000000016 (10.0.00.16)
+Foreground: No
+Build: samsung/greatltexx/greatlte:9/PPR1.180610.011/N950FXXSGDUG6:user/release-keys
+
+*** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+Build fingerprint: 'samsung/greatltexx/greatlte:9/PPR1.180610.011/N950FXXSGDUG6:user/release-keys'
+Revision: '9'
+ABI: 'arm64'
+pid: 10324, tid: 10324, name: viders.calendar  >>> com.android.providers.calendar <<<
+signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x18
+Cause: null pointer dereference
+    x0  0000000000000000  x1  0000000000000001  x2  0000007d235a2370  x3  0000000000000000
+    x4  0000007fecbfbc00  x5  0000000000000000  x6  00000000d53bd040  x7  306c655f72646970
+    x8  0000007c9eee63b0  x9  0000000000000000  x10 0000007c9ee5aef0  x11 0000000000000004
+    x12 0000000000002000  x13 0000000000000020  x14 0000007c9eee6ff0  x15 0000000000000000
+    x16 0000007c8424c478  x17 0000007d23708650  x18 0000000000000000  x19 0000007d235aed00
+    x20 0000007c9ee5aef0  x21 0000007c9c706020  x22 0000007c9edd5880  x23 0000000000000003
+    x24 0000007c84268000  x25 0000007c9c706010  x26 0000000000000000  x27 0000000000000001
+    x28 0000007fecbfbce0  x29 0000007fecbfbd00
+    sp  0000007fecbfbce0  lr  0000007c83447ca8  pc  0000007c83447c94
+
+backtrace:
+    #00 pc 0000007c83447c94  <unknown>
+
+========================================
+2026-12-02 11:52:32 system_app_native_crash (text, 1434 bytes)
+Process: com.google.android.apps.turbo
+PID: 11352
+Flags: 0x30cbbe45
+Package: com.google.android.apps.turbo v10219925 (1.12.0.268671412.release)
+Foreground: No
+Build: samsung/greatltexx/greatlte:9/PPR1.180610.011/N950FXXSGDUG6:user/release-keys
+
+*** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+Build fingerprint: 'samsung/greatltexx/greatlte:9/PPR1.180610.011/N950FXXSGDUG6:user/release-keys'
+Revision: '9'
+ABI: 'arm64'
+pid: 11352, tid: 11352, name: roid.apps.turbo  >>> com.google.android.apps.turbo <<<
+signal 11 (SIGSEGV), code 2 (SEGV_ACCERR), fault addr 0x7c84186a40
+    x0  0000007c84186a38  x1  0000000000000000  x2  0000007c84186a38  x3  000000000000000d
+    x4  003a02d13d000000  x5  0000007c9e8d4798  x6  0000007d297df000  x7  0000000000845af8
+    x8  0000000000000000  x9  0000000000000018  x10 0000000000000000  x11 0000000000000004
+    x12 0000000000002000  x13 000000006b0fdc4f  x14 00348af253fceb54  x15 0000255a0c9d171a
+    x16 0000007c8424c478  x17 0000007d23708650  x18 0000000000000000  x19 0000007c9cf4ea60
+    x20 0000007c9cf4eae0  x21 000000000000003d  x22 0000007c9eee65a0  x23 0000007c835a3d64
+    x24 0000000000000000  x25 0000000000000041  x26 0000000000000041  x27 0000007c8424e520
+    x28 0000000000000000  x29 0000007fecbfba60
+    sp  0000007fecbfba60  lr  0000007c83442fac  pc  0000007c83442fb4
+
+backtrace:
+    #00 pc 0000000000006fb4  /memfd:frida-agent-64.so (deleted) (offset 0xa2f000)
+

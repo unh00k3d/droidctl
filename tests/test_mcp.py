@@ -36,10 +36,11 @@ def test_tool_list_matches_the_command_registry():
 
 def test_the_small_tool_set_is_all_there():
     """PLAN.md: snapshot, tap, type, scroll, swipe, action, key, wait, launch, shot, logs, devices,
-    plus doctor and diagnose (2026-12-13: an MCP-only agent could not tell why it was blocked)."""
+    plus doctor and diagnose (2026-12-13: an MCP-only agent could not tell why it was blocked)
+    and crashes (2026-12-14: an app that crashed leaves no screen to read)."""
     names = [s["name"] for s in mcp.tool_specs()]
     assert names == ["snapshot", "tap", "type", "scroll", "swipe", "action", "key", "wait",
-                     "launch", "shot", "logs", "devices", "doctor", "diagnose"]
+                     "launch", "shot", "logs", "crashes", "devices", "doctor", "diagnose"]
 
 
 def test_descriptions_are_short():

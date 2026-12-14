@@ -261,9 +261,18 @@ droidctl wait --text "Saved" --timeout 5         # --id, --desc, --gone, --activ
 droidctl wait --role progress --gone --timeout 20 # a bare loading spinner (no text/id) is over
 droidctl watch --max 20 --timeout 10             # pushed events: clicks, toasts, windows, IME
 droidctl logs --max 50 --pkg com.example --level W
+droidctl crashes --pkg com.example --since 10m   # its crashes, ANRs, native crashes (the dropbox)
 ```
 
 Waits block on the phone and return the moment the condition holds (no polling).
+
+`crashes` reads the phone's dropbox, which outlives `logcat -c` and the crashed process. Each
+record has `time` (phone-local, with its offset), `kind` (`crash`, `anr` or `native`), `package`,
+`process`, `pid` (null for ANRs), `foreground`, `summary` (the exception line, the signal, or
+the ANR's reason) and a capped `stack`; `--full` adds every header and the whole body.
+`--since` takes `10m`/`2h`/`1d` (counted on the phone's clock) or a phone-local time. An app that
+vanished after a tap: `crashes --pkg <app> --since 2m` says whether it crashed and why.
+Android only (iOS: `unsupported`); the format is verified on Android 9.
 
 ## Check: `expect`
 
@@ -374,7 +383,7 @@ droidctl run --json --secret-file ~/.config/app.secrets \
 
 `droidctl mcp` is a real MCP server (stdio) over the same daemon, with a small tool set
 (`snapshot`, `tap`, `type`, `scroll`, `swipe`, `action`, `key`, `wait`, `launch`, `shot`, `logs`,
-`devices`, `doctor`, `diagnose`; read-only ones are annotated so; `DROIDCTL_MCP_TOOLS=a,b,...`
+`crashes`, `devices`, `doctor`, `diagnose`; read-only ones are annotated so; `DROIDCTL_MCP_TOOLS=a,b,...`
 trims the list). `droidctl mcp --install claude|codex|cursor|all` adds it to a client's config.
 For shell-capable agents the CLI + `droidctl skill install` is the leaner default.
 
@@ -466,6 +475,7 @@ Regenerate with: `python -c 'from droidctl.cli import _command_table; print(_com
 | `current` | – | the foreground app/activity and whether the keyboard is shown |
 | `watch` | `--max N --timeout S --events TYPES --all` | pushed device events (clicks, toasts, windows, IME), bounded |
 | `logs` | `--max N --pkg PKG --level {V,D,I,W,E,F} --tag TAG --marks` | recent logcat lines, bounded (iOS: the phone's log stream) |
+| `crashes` | `--pkg PKG --since WHEN --kind {crash,anr,native} --max N --full` | app crashes, ANRs and native crashes from the phone's dropbox (they outlive logcat) |
 | `shot` | `[PATH] --scale F --full --quality Q --marks --crop REF --out F --base64` | a screenshot (downscaled JPEG), optionally with ref marks |
 | `launch` | `<pkg> --activity CLASS --stop --clear --timeout S --settle MS --expect-change` | start an app, wait for its window and settle; prints the new screen |
 | `stop-app` | `<pkg>` | force-stop an app |

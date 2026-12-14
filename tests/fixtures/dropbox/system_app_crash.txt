@@ -1,0 +1,155 @@
+Drop box contents: 138 entries
+Max entries: 1000
+Searching for: system_app_crash
+
+========================================
+2026-12-02 11:40:41 system_app_crash (text, 1324 bytes)
+Process: com.google.android.gms
+PID: 4713
+UID: 10041
+Package: com.google.android.gms v264531013 (26.45.31 (100400-1020418964))
+Foreground: Yes
+Build: samsung/greatltexx/greatlte:9/PPR1.180610.011/N950FXXSGDUG6:user/release-keys
+DD-EDD: 1073741824
+
+java.lang.RuntimeException: Unable to unbind to service com.google.android.gms.chimera.GmsInternalBoundBrokerService@2022395 with Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS pkg=com.google.android.gms }: java.lang.RuntimeException: android.os.DeadSystemException
+	at android.app.ActivityThread.handleUnbindService(ActivityThread.java:3829)
+	at android.app.ActivityThread.access$1600(ActivityThread.java:238)
+	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:1813)
+	at android.os.Handler.dispatchMessage(Handler.java:106)
+	at android.os.Looper.loop(Looper.java:214)
+	at android.app.ActivityThread.main(ActivityThread.java:7073)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:494)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:965)
+Caused by: java.lang.RuntimeException: android.os.DeadSystemException
+	at android.app.ActivityThread.handleUnbindService(ActivityThread.java:3823)
+	... 8 more
+Caused by: android.os.DeadSystemException
+	... 9 more
+
+========================================
+2026-12-02 11:40:46 system_app_crash (text, 1226 bytes)
+Process: com.google.android.gms
+PID: 24185
+UID: 10041
+Package: com.google.android.gms v264531013 (26.45.31 (100400-1020418964))
+Foreground: Yes
+Build: samsung/greatltexx/greatlte:9/PPR1.180610.011/N950FXXSGDUG6:user/release-keys
+DD-EDD: 1073741824
+
+java.lang.RuntimeException: Unable to create service com.google.android.gms.personalsafety.service.PersonalSafetyService: java.lang.RuntimeException: android.os.DeadSystemException
+	at android.app.ActivityThread.handleCreateService(ActivityThread.java:3770)
+	at android.app.ActivityThread.access$1400(ActivityThread.java:238)
+	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:1803)
+	at android.os.Handler.dispatchMessage(Handler.java:106)
+	at android.os.Looper.loop(Looper.java:214)
+	at android.app.ActivityThread.main(ActivityThread.java:7073)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:494)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:965)
+Caused by: java.lang.RuntimeException: android.os.DeadSystemException
+	at android.app.ActivityThread.handleCreateService(ActivityThread.java:3764)
+	... 8 more
+Caused by: android.os.DeadSystemException
+	... 9 more
+
+========================================
+2026-12-02 11:50:16 system_app_crash (text, 1164 bytes)
+Process: com.android.defcontainer
+PID: 23041
+Flags: 0x30883e45
+Package: com.android.defcontainer v28 (9)
+Foreground: No
+Build: samsung/greatltexx/greatlte:9/PPR1.180610.011/N950FXXSGDUG6:user/release-keys
+
+java.lang.RuntimeException: Unable to create service com.android.defcontainer.DefaultContainerService: java.lang.RuntimeException: android.os.DeadSystemException
+	at android.app.ActivityThread.handleCreateService(ActivityThread.java:3770)
+	at android.app.ActivityThread.access$1400(ActivityThread.java:238)
+	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:1803)
+	at android.os.Handler.dispatchMessage(Handler.java:106)
+	at android.os.Looper.loop(Looper.java:214)
+	at android.app.ActivityThread.main(ActivityThread.java:7073)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:494)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:965)
+Caused by: java.lang.RuntimeException: android.os.DeadSystemException
+	at android.app.ActivityThread.handleCreateService(ActivityThread.java:3764)
+	... 8 more
+Caused by: android.os.DeadSystemException
+	... 9 more
+
+========================================
+2026-12-02 11:50:17 system_app_crash (text, 1199 bytes)
+Process: com.samsung.android.lool
+PID: 27602
+Flags: 0x38c83e45
+Package: com.samsung.android.lool v1050300020 (10.5.03.20)
+Foreground: No
+Build: samsung/greatltexx/greatlte:9/PPR1.180610.011/N950FXXSGDUG6:user/release-keys
+
+java.lang.RuntimeException: Unable to create service com.samsung.android.sm.battery.service.AppErrorNotificationService: java.lang.RuntimeException: android.os.DeadSystemException
+	at android.app.ActivityThread.handleCreateService(ActivityThread.java:3770)
+	at android.app.ActivityThread.access$1400(ActivityThread.java:238)
+	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:1803)
+	at android.os.Handler.dispatchMessage(Handler.java:106)
+	at android.os.Looper.loop(Looper.java:214)
+	at android.app.ActivityThread.main(ActivityThread.java:7073)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:494)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:965)
+Caused by: java.lang.RuntimeException: android.os.DeadSystemException
+	at android.app.ActivityThread.handleCreateService(ActivityThread.java:3764)
+	... 8 more
+Caused by: android.os.DeadSystemException
+	... 9 more
+
+========================================
+2026-12-02 11:50:22 system_app_crash (text, 1222 bytes)
+Process: com.google.android.gms
+PID: 24222
+UID: 10041
+Package: com.google.android.gms v264531013 (26.45.31 (100400-1020418964))
+Foreground: Yes
+Build: samsung/greatltexx/greatlte:9/PPR1.180610.011/N950FXXSGDUG6:user/release-keys
+DD-EDD: 1073741824
+
+java.lang.RuntimeException: Unable to create service com.google.android.gms.chimera.PersistentIntentOperationService: java.lang.RuntimeException: android.os.DeadSystemException
+	at android.app.ActivityThread.handleCreateService(ActivityThread.java:3770)
+	at android.app.ActivityThread.access$1400(ActivityThread.java:238)
+	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:1803)
+	at android.os.Handler.dispatchMessage(Handler.java:106)
+	at android.os.Looper.loop(Looper.java:214)
+	at android.app.ActivityThread.main(ActivityThread.java:7073)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:494)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:965)
+Caused by: java.lang.RuntimeException: android.os.DeadSystemException
+	at android.app.ActivityThread.handleCreateService(ActivityThread.java:3764)
+	... 8 more
+Caused by: android.os.DeadSystemException
+	... 9 more
+
+========================================
+2026-12-02 13:10:39 system_app_crash (text, 914 bytes)
+Process: com.sec.android.sdhms
+PID: 1686
+Flags: 0x30c83e4d
+Package: com.sec.android.sdhms v28 (9)
+Foreground: No
+Build: samsung/greatltexx/greatlte:9/PPR1.180610.011/N950FXXSGDUG6:user/release-keys
+
+java.lang.RuntimeException: failed to set system property
+	at android.os.SystemProperties.native_set(Native Method)
+	at android.os.SystemProperties.set(SystemProperties.java:183)
+	at aJ.h.ap(Unknown Source:14)
+	at com.sec.android.sdhms.thermal.siop.w.a(Unknown Source:220)
+	at com.sec.android.sdhms.thermal.siop.w.a(Unknown Source:2)
+	at com.sec.android.sdhms.common.d.y(Unknown Source:45)
+	at com.sec.android.sdhms.common.d.G(Unknown Source:17)
+	at com.sec.android.sdhms.common.l.run(Unknown Source:2)
+	at android.os.Handler.handleCallback(Handler.java:873)
+	at android.os.Handler.dispatchMessage(Handler.java:99)
+	at android.os.Looper.loop(Looper.java:214)
+	at android.os.HandlerThread.run(HandlerThread.java:65)
+

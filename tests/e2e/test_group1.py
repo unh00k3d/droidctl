@@ -1,4 +1,5 @@
 """TESTAPP group 1: timing and app state. Ground truth: DTA lines."""
+import re
 import time
 
 from tests.e2e.conftest import adb, dc
@@ -140,6 +141,14 @@ def test_crash_is_reported_and_never_followed_by_a_positional_tap(scenario):
     # other processes, so ask for the app: its crash comes from the crash buffer
     logs = dc("logs", "--pkg", "dev.droidctl.testapp", "--max", "100")
     assert "deliberate crash" in logs["text"] and any("FATAL EXCEPTION" in x for x in logs["crash"])
+    # `crashes` (the dropbox) names the same process: its pid comes from the app's own DTA
+    # click line (logcat -v brief), never from droidctl's output
+    brief = adb("logcat", "-d", "-v", "brief", "DTA:I", "*:S")
+    pids = [int(m.group(1)) for line in brief.splitlines() if '"ev":"click"' in line and '"s":"crash"' in line
+            for m in [re.search(r"\(\s*(\d+)\)", line)] if m]
+    assert pids, brief
+    got = dc("crashes", "--pkg", "dev.droidctl.testapp", "--since", "2m", "--kind", "crash")
+    assert any(c["pid"] == pids[-1] and "deliberate crash" in c["summary"] for c in got["crashes"]), got
     s = dc("snapshot", "--full")
     if s["screen"]["dialog"]:
         dc("back", ok=None)                      # dismiss the crash dialog only

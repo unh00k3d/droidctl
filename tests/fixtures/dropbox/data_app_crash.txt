@@ -1,0 +1,33 @@
+Drop box contents: 138 entries
+Max entries: 1000
+Searching for: data_app_crash
+
+========================================
+2026-12-14 11:59:20 data_app_crash (text, 1645 bytes)
+Process: dev.droidctl.testapp
+PID: 28070
+Flags: 0x20c8be46
+Package: dev.droidctl.testapp v1 (0.1.0)
+Foreground: Yes
+Build: samsung/greatltexx/greatlte:9/PPR1.180610.011/N950FXXSGDUG6:user/release-keys
+
+java.lang.RuntimeException: droidctl testapp: deliberate crash
+	at dev.droidctl.testapp.G1.crash$lambda$31$lambda$30(G1Timing.kt:117)
+	at dev.droidctl.testapp.G1$$ExternalSyntheticLambda10.invoke(D8$$SyntheticClass:0)
+	at dev.droidctl.testapp.Sc.button$lambda$16$lambda$15(Sc.kt:134)
+	at dev.droidctl.testapp.Sc$$ExternalSyntheticLambda4.onClick(D8$$SyntheticClass:0)
+	at android.view.View.performClick(View.java:7359)
+	at android.widget.TextView.performClick(TextView.java:14230)
+	at android.widget.TextView.performAccessibilityActionClick(TextView.java:12476)
+	at android.widget.TextView.performAccessibilityActionInternal(TextView.java:12380)
+	at android.view.View.performAccessibilityAction(View.java:12926)
+	at android.view.AccessibilityInteractionController.performAccessibilityActionUiThread(AccessibilityInteractionController.java:787)
+	at android.view.AccessibilityInteractionController.access$500(AccessibilityInteractionController.java:70)
+	at android.view.AccessibilityInteractionController$PrivateHandler.handleMessage(AccessibilityInteractionController.java:1415)
+	at android.os.Handler.dispatchMessage(Handler.java:106)
+	at android.os.Looper.loop(Looper.java:214)
+	at android.app.ActivityThread.main(ActivityThread.java:7073)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:494)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:965)
+

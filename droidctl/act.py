@@ -2317,6 +2317,22 @@ def cmd_logs(a):
     return {"ok": True, "lines": lines, "text": "\n".join(lines) or "(no lines)"}
 
 
+def cmd_crashes(a):
+    """Crashes, ANRs and native crashes from the phone's dropbox: they outlive logcat
+    clears and the crashed process, and name the app on every entry."""
+    from droidctl import crashes as C
+    serial = dev.resolve_serial(a.device)
+    sess = get_session(serial, auto_setup=False)
+    if sess.ios:
+        raise UserError("crashes is not available on iOS yet", "unsupported",
+                        hint="the phone's crash reports are a planned source (IOS-HANDOFF.md)")
+    kinds = set(a.kind or C.KINDS)
+    tags = [t for t, k in C.TAGS.items() if k in kinds]
+    text = sess.shell(C.shell_command(tags), timeout=60)
+    recs, total, now = C.collect(text, kinds=kinds, pkg=a.pkg, since=a.since, max_n=a.max, full=a.full)
+    return {"ok": True, "crashes": recs, "total": total, "phone_time": now, "text": C.render(recs, total)}
+
+
 def cmd_watch(a):
     """Pushed device events, bounded by --max and --timeout (an unbounded tail hangs an agent)."""
     sess = session_for(a)

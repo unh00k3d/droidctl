@@ -1140,3 +1140,34 @@ def test_expect_in_run_is_typed_and_not_stamped(home, monkeypatch):
     ok, bad = out["results"]
     assert ok["ok"] and ok["result"]["text"].startswith("ok: ")
     assert bad["error"]["kind"] == "assertion-failed" and "dispatched" not in bad["error"]["data"]
+
+# --- crashes (the dropbox; parser tests in test_crashes.py) -------------------
+def _dropbox_output():
+    from tests.test_crashes import phone_output
+    return phone_output()
+
+
+from droidctl import crashes as crashes_mod  # noqa: E402
+
+
+def test_cmd_crashes_reads_every_tag_in_one_shell_call(home, monkeypatch):
+    s = session(monkeypatch, tree("cart_inc-a"))
+    calls = []
+    s.shell = lambda *cmd, **kw: (calls.append(cmd), _dropbox_output())[1]
+    monkeypatch.setattr(act, "get_session", lambda serial, auto_setup=True: s)
+    monkeypatch.setattr(act.dev, "resolve_serial", lambda d: "FAKE")
+    out = act.cmd_crashes(args(pkg="dev.droidctl.testapp", since=None, kind=None, max=20, full=False))
+    assert len(calls) == 1 and all(t in calls[0][0] for t in crashes_mod.TAGS)
+    assert out["crashes"][0]["pid"] == 28070 and "deliberate crash" in out["text"]
+    act.cmd_crashes(args(pkg=None, since=None, kind=["anr"], max=20, full=False))
+    assert "data_app_anr" in calls[-1][0] and "data_app_crash" not in calls[-1][0]
+
+
+def test_cmd_crashes_on_an_iphone_is_unsupported_not_empty(home, monkeypatch):
+    s = session(monkeypatch, tree("cart_inc-a"))
+    monkeypatch.setattr(act.dev, "is_ios", lambda serial: True)
+    monkeypatch.setattr(act, "get_session", lambda serial, auto_setup=True: s)
+    monkeypatch.setattr(act.dev, "resolve_serial", lambda d: "FAKE")
+    with pytest.raises(UserError) as e:
+        act.cmd_crashes(args(pkg=None, since=None, kind=None, max=20, full=False))
+    assert e.value.kind == "unsupported"

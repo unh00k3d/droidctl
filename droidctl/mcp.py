@@ -34,6 +34,7 @@ TOOLS = [
     ("launch", "launch", None),
     ("shot", "shot", "A screenshot of the screen as a JPEG image (downscaled), optionally with ref marks."),
     ("logs", "logs", None),
+    ("crashes", "crashes", None),
     ("devices", "devices", None),
     ("doctor", "doctor", "Check that droidctl can drive the phone: verdict ready|degraded|blocked, the failed "
                          "checks, and next_steps (commands for the user to run in a terminal)."),
@@ -45,7 +46,7 @@ TOOLS = [
 # is the user's call in a terminal, never an agent's tool call)
 TOOL_SKIP = {"diagnose": {"fix"}, "shot": {"out_path"}}
 # MCP tool annotations (hints for clients deciding what to auto-approve)
-READ_ONLY_TOOLS = {"snapshot", "wait", "shot", "logs", "devices", "doctor", "diagnose"}
+READ_ONLY_TOOLS = {"snapshot", "wait", "shot", "logs", "crashes", "devices", "doctor", "diagnose"}
 NOT_DESTRUCTIVE = {"scroll", "swipe"}       # move content; never submit, delete or wipe
 TOOLS_ENV = "DROIDCTL_MCP_TOOLS"            # comma list: expose only these tools
 GLOBAL_KEYS = ["back", "home", "hide-keyboard", "recents", "notifications", "quick-settings"]

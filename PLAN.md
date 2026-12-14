@@ -581,7 +581,7 @@ Any coordinates we print are always in device pixels.
    Original scope:
    - device `act`, `gesture`, `global`, events, `wait_idle`;
    - host tap policy, type ladder, scroll, custom actions, settle/diff.
-6. **Daemon and MCP: done 2026-09-27 (host side; real-phone numbers pending).** With a fake agent: CLI → daemon 34.3 ms total (≈7 ms over the 27 ms Python floor; budget <35), resident call 0.33 ms, resident cache-hit snapshot 3.5 ms (budget <5), cache hit rate 0.99. MCP: 12 tools generated from the registry, MCP Inspector CLI passes (14 since 2026-12-13: `doctor` and a read-only `diagnose`; every tool annotated; `DROIDCTL_MCP_TOOLS` trims the list). The Go thin-client gate stays open: Python boot (27 ms) is the largest host cost.
+6. **Daemon and MCP: done 2026-09-27 (host side; real-phone numbers pending).** With a fake agent: CLI → daemon 34.3 ms total (≈7 ms over the 27 ms Python floor; budget <35), resident call 0.33 ms, resident cache-hit snapshot 3.5 ms (budget <5), cache hit rate 0.99. MCP: 12 tools generated from the registry, MCP Inspector CLI passes (14 since 2026-12-13: `doctor` and a read-only `diagnose`; every tool annotated; `DROIDCTL_MCP_TOOLS` trims the list; 15 since 2026-12-14: `crashes`). The Go thin-client gate stays open: Python boot (27 ms) is the largest host cost.
    Original scope: **Daemon:** `droidctl daemon` (ported from chromectl `daemon.py`, with structured results, per-device locks, version handshake and idle exit), a permanent subscription, the dirty-flag tree cache, the thin `client.py` with auto-start, `serve --stdio`, `Client`, `watch`, and `DAEMON.md`. Measure cache-hit vs miss, then decide on the Go thin client.
    - **MCP:** `droidctl mcp` (official SDK, tools generated from the registry, image `shot`, `--install` helper), validated with MCP Inspector plus a stdio e2e test.
 7. **Extras: done 2026-09-27.** `shot` (screencap fallback on API 28, `--marks`, `--crop`; marks align at 1080x2220), `--geo`/`--map`/`where`, spatial locators, `wait`, `run`, `logs`, app commands, `type --stdin`; test-app groups 1, 2 and 6 exist. Toasts in the snapshot header landed with the e2e work (`bc28043`: in-process and via the daemon, `tests/test_toast.py`).
@@ -766,9 +766,16 @@ Any coordinates we print are always in device pixels.
   and droidctl-pt is gone (unit-tested on the fake phone only).
 - `snapshot --system`, then `back`: the result says `unchanged`/the real change, not the bars as removed.
 - `unconfirmed` (2026-12-13): start `uiautomator dump` mid-tap on the test app: its DTA log shows at most one
-  click, the next tap fails `unconfirmed`, and a `snapshot` lifts it.
+  click, the next tap fails `unconfirmed`, and a `snapshot` lifts it. Seen live 2026-12-14 in another way: a tap
+  into `ui_hang` timed out, the next tap failed `unconfirmed`, a `snapshot` lifted it (the DTA half is still open).
 - `expect` (2026-12-13): on the test app, toggle a switch with `tap` (DTA logs the new state): `expect --checked`
   passes exactly when DTA says it is on, and `--disabled` matches the `disabled_then_enabled` button before/after.
+- `crashes` (2026-12-14): the Java crash is **verified live** on the SM-N950F: the pid of the test app's DTA
+  click line equals the record's after `logcat -c` (e2e `test_crash_is_reported_…`); all 35 crash/ANR/native
+  entries on the phone parse (dumpsys counts 35), 0.5 s per call; MCP call verified. An ANR of the test app's own is not: `ui_hang`
+  plus key events produced none on the SM-N950F (Samsung waited out the 10 s hang). The ANR parser is tested on
+  real `system_app_anr` entries (same writer, other tag). Also unverified: API 30+ (new headers such as
+  `Process-Runtime`; the parser reads any `Key: value`, and an unknown format fails `unsupported`, never `[]`).
 
 ## TODO
 - [ ] **Id-less, label-less nested lists can't be re-resolved by ref** (found 2026-10-08 on a Galaxy S25, API 35, Backend B, in a hardened app's home screen). Three RecyclerViews, the main list and two nested inside it, have no resource id, no label and an empty `ctx`; the screen has a live ticker, so `gen` changes every second and the tier-0 fast path never applies. A ref from a snapshot one second old (`scroll down 10`) fails as `ambiguous` between all three, and each snapshot renumbers them. Their tree paths do differ (`[0]`, `[0,7]`, `[0,8]` under the pager's id), but `class+path` is off inside adapter lists by design (recycled rows, android_world's "never by index"). Options to weigh: identity by contents for containers (the labels of their first items: content, not position, but a scrolled list's contents change); allow `class+path` for containers (not rows) whose path stays the same between two snapshots on a proven-same screen; or take the fast path when only text changed (`gen` changes, but the handle and the skeleton don't). Must stay "unique or a typed error, never a guess". Workaround meanwhile: `scroll down` (main list) or a locator (`--role list --below "TEXT"`). Needs a test-app scenario that reproduces it (nested id-less RecyclerViews plus a ticker) before any fix, since its real-app fixture can't be committed.

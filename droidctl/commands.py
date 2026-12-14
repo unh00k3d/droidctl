@@ -208,6 +208,17 @@ def add_parsers(sub, jsonopt, devopt):
     sp.add_argument("--tag", action="append", metavar="TAG", help="only this logcat tag (repeatable)")
     sp.add_argument("--marks", action="store_true", help="only `droidctl mark` lines (same as --tag droidctl-mark)")
 
+    sp = add("crashes", "app crashes, ANRs and native crashes from the phone's dropbox (they outlive logcat)",
+             "cmd_crashes")
+    sp.add_argument("--pkg", metavar="PKG", help="only this app (its package, or its process with any :suffix)")
+    sp.add_argument("--since", metavar="WHEN",
+                    help="only newer entries: a duration (90s, 10m, 2h, 1d) or a phone-local time "
+                         "(YYYY-MM-DD HH:MM[:SS])")
+    sp.add_argument("--kind", action="append", choices=("crash", "anr", "native"),
+                    help="only this kind (repeatable; default all)")
+    sp.add_argument("--max", type=int, default=20, metavar="N", help="the newest N entries (20)")
+    sp.add_argument("--full", action="store_true", help="whole entries: every header, the full stack and body")
+
     sp = add("shot", "a screenshot (downscaled JPEG), optionally with ref marks", "cmd_shot")
     sp.add_argument("--scale", type=float, default=0.5, metavar="F", help="downscale factor (0.5)")
     sp.add_argument("--full", action="store_true", help="full resolution")
