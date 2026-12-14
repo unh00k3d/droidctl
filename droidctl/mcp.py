@@ -30,23 +30,31 @@ TOOLS = [
     ("key", None, "Press a key: back, home, hide-keyboard, recents, notifications, quick-settings "
                   "(system actions), or enter, tab, del, search, KEYCODE_* / a number (adb). iPhone: back "
                   "taps the screen's back button; keys: enter only."),
-    ("wait", "wait", None),
-    ("launch", "launch", None),
-    ("shot", "shot", "A screenshot of the screen as a JPEG image (downscaled), optionally with ref marks."),
-    ("logs", "logs", None),
-    ("crashes", "crashes", None),
+    ("wait", "wait", "Wait for a UI state (element text/role appears, goes away or changes); use it after an "
+                     "action that loads something. Seconds."),
+    ("launch", "launch", "Launch an app by package or bundle id; if it times out, check `crashes` and `logs` "
+                         "before retrying."),
+    ("shot", "shot", "A screenshot of the screen as a JPEG image (downscaled), optionally with ref marks; use it when "
+                     "you need pixels (colours, images)."),
+    ("logs", "logs", "The app's logcat; use when an app misbehaves: pkg + level E/W (Android; the iPhone's "
+                     "syslog via the same command)."),
+    ("crashes", "crashes", "Android: crash and ANR reports from the dropbox, with the stack; use when an app "
+                           "vanished or froze, even after logcat moved on."),
     ("devices", "devices", None),
     ("doctor", "doctor", "Check that droidctl can drive the phone: verdict ready|degraded|blocked, the failed "
                          "checks, and next_steps (commands for the user to run in a terminal)."),
     ("diagnose", "diagnose", "Why the current screen has no readable UI (apps that hide from accessibility "
                              "services) and what to do. Read-only here: the fix is `droidctl diagnose --fix` "
                              "in a terminal."),
+    ("guide", "guide", "What to run when something goes wrong, by topic: debug (crashes, logs, assertions), "
+                       "proxy, ios, commands (every option)."),
 ]
 # options a tool must not offer although its command has them (a fix that changes the phone's setup
 # is the user's call in a terminal, never an agent's tool call)
 TOOL_SKIP = {"diagnose": {"fix"}, "shot": {"out_path"}}
 # MCP tool annotations (hints for clients deciding what to auto-approve)
-READ_ONLY_TOOLS = {"snapshot", "wait", "shot", "logs", "crashes", "devices", "doctor", "diagnose"}
+READ_ONLY_TOOLS = {"snapshot", "wait", "shot", "logs", "crashes", "devices", "doctor", "diagnose",
+                  "guide"}
 NOT_DESTRUCTIVE = {"scroll", "swipe"}       # move content; never submit, delete or wipe
 TOOLS_ENV = "DROIDCTL_MCP_TOOLS"            # comma list: expose only these tools
 GLOBAL_KEYS = ["back", "home", "hide-keyboard", "recents", "notifications", "quick-settings"]
@@ -82,6 +90,9 @@ Drive an Android phone or an iPhone through its accessibility tree (the same too
 8. iPhone: there is no system Back (`key back` taps the screen's own back button, or fails);
    `key hide-keyboard` closes the keyboard; web content that loads after the screen settles
    needs `wait {text: ...}`. A first use needs `droidctl setup` in a terminal (it guides you).
+9. When something goes wrong, run the matching tool call:
+{playbook}
+   More: the `guide` tool (topics: debug, proxy, ios, commands).
 """
 
 
@@ -332,7 +343,63 @@ def guide():
     kinds = ", ".join(f"`{k}`" for k in ("stale-ref", "ambiguous", "occluded", "offscreen", "disabled",
                                           "no-change", "unconfirmed", "not-installed", "no-device")
                       if k in ERROR_KINDS)
-    return GUIDE.replace("{kinds}", kinds)
+    return GUIDE.replace("{kinds}", kinds).replace("{playbook}", _playbook_lines("   "))
+
+
+def _span_to_call(span):
+    """A CLI span (`crashes --pkg PKG --since 5m`) as an MCP call (`crashes {pkg: "PKG", since: "5m"}`),
+    or None when its command has no tool."""
+    import re
+    toks = span.split()
+    tool = next((t for t in TOOLS if t[1] == toks[0] or t[0] == toks[0]), None)
+    if tool is None or tool[1] is None:
+        return None
+    sp = _subparsers()[0].get(tool[1])
+    if sp is None:
+        return None
+    pos = [d for d, a, p in _fields(sp, tool[0]) if p]
+    parts, i, pi = [], 1, 0
+    while i < len(toks):
+        t = toks[i]
+        if t.startswith("--"):
+            key = t[2:].replace("-", "_")
+            if i + 1 < len(toks) and not toks[i + 1].startswith("--"):
+                v = toks[i + 1]
+                parts.append(f"{key}: " + (v if re.fullmatch(r"\d+(\.\d+)?", v) else json.dumps(v)))
+                i += 2
+                continue
+            parts.append(f"{key}: true")
+        elif pi < len(pos):
+            parts.append(f"{pos[pi]}: {json.dumps(t)}")
+            pi += 1
+        else:
+            return None
+        i += 1
+    return f"{tool[0]} {{{', '.join(parts)}}}" if parts else f"{tool[0]} {{}}"
+
+
+def _mcp_run(run):
+    """A playbook `run` with each CLI span rewritten as a tool call; a span with no tool is dropped
+    along with its connector (the playbook's mcp rows all have tools; this keeps a mistake visible)."""
+    import re
+    def sub(m):
+        call = _span_to_call(m.group(1))
+        return f"`{call}`" if call else m.group(0)
+    return re.sub(r"`([^`]+)`", sub, run)
+
+
+def _playbook_lines(indent=""):
+    from droidctl.guidance import PLAYBOOK
+    return "\n".join(f"{indent}if {r.symptom} → {_mcp_run(r.run)}" for r in PLAYBOOK if r.mcp)
+
+
+def instructions():
+    """The server's `instructions`: what an MCP client shows the model without being asked."""
+    from droidctl.guidance import GUIDE_TOPICS
+    topics = ", ".join(t for t in GUIDE_TOPICS if t != "core")
+    return ("Android phone or iPhone automation: call `snapshot`, then act on its [refs].\n"
+            + _playbook_lines() + "\n"
+            + f"More: the `guide` tool (topics: {topics}) or the droidctl://guide resources.")
 
 
 # --------------------------------------------------------------------------
@@ -344,6 +411,7 @@ def build_server(backend=None):
     from mcp.server.lowlevel import Server
     from droidctl import __version__
     from droidctl.core import UserError
+    from droidctl.guidance import GUIDE_TOPICS, topic_text
 
     backend = backend or Backend()
     specs = tool_specs()
@@ -377,19 +445,25 @@ def build_server(backend=None):
         return types.CallToolResult(content=content, structured_content=structured, is_error=is_error)
 
     async def list_resources(ctx, params):
-        return types.ListResourcesResult(resources=[
-            types.Resource(uri="droidctl://guide", name="guide", mime_type="text/markdown",
-                           description="How to drive a phone with droidctl's tools (read once).")])
+        res = [types.Resource(uri="droidctl://guide", name="guide", mime_type="text/markdown",
+                              description="How to drive a phone with droidctl's tools (read once).")]
+        res += [types.Resource(uri=f"droidctl://guide/{t}", name=f"guide-{t}", mime_type="text/markdown",
+                               description=f"droidctl guide: {t}") for t in GUIDE_TOPICS]
+        return types.ListResourcesResult(resources=res)
 
     async def read_resource(ctx, params):
-        if str(params.uri) != "droidctl://guide":
+        uri = str(params.uri)
+        if uri == "droidctl://guide":
+            text = guide()
+        elif uri.startswith("droidctl://guide/") and uri.rsplit("/", 1)[1] in GUIDE_TOPICS:
+            text = topic_text(uri.rsplit("/", 1)[1])
+        else:
             raise ValueError(f"no resource {params.uri}")
         return types.ReadResourceResult(contents=[
-            types.TextResourceContents(uri="droidctl://guide", mime_type="text/markdown", text=guide())])
+            types.TextResourceContents(uri=uri, mime_type="text/markdown", text=text)])
 
     return Server("droidctl", version=__version__,
-                  instructions="Android phone automation. Read droidctl://guide once; start with `snapshot`, "
-                               "then act on its [refs].",
+                  instructions=instructions(),
                   on_list_tools=list_tools, on_call_tool=call_tool,
                   on_list_resources=list_resources, on_read_resource=read_resource)
 

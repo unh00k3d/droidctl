@@ -383,7 +383,7 @@ droidctl run --json --secret-file ~/.config/app.secrets \
 
 `droidctl mcp` is a real MCP server (stdio) over the same daemon, with a small tool set
 (`snapshot`, `tap`, `type`, `scroll`, `swipe`, `action`, `key`, `wait`, `launch`, `shot`, `logs`,
-`crashes`, `devices`, `doctor`, `diagnose`; read-only ones are annotated so; `DROIDCTL_MCP_TOOLS=a,b,...`
+`crashes`, `devices`, `doctor`, `diagnose`, `guide`; read-only ones are annotated so; `DROIDCTL_MCP_TOOLS=a,b,...`
 trims the list). `droidctl mcp --install claude|codex|cursor|all` adds it to a client's config.
 For shell-capable agents the CLI plus the Claude Code skills (`droidctl setup` installs them) is the leaner default.
 

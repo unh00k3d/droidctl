@@ -37,10 +37,11 @@ def test_tool_list_matches_the_command_registry():
 def test_the_small_tool_set_is_all_there():
     """PLAN.md: snapshot, tap, type, scroll, swipe, action, key, wait, launch, shot, logs, devices,
     plus doctor and diagnose (2026-12-13: an MCP-only agent could not tell why it was blocked)
-    and crashes (2026-12-14: an app that crashed leaves no screen to read)."""
+    and crashes (2026-12-14: an app that crashed leaves no screen to read), and guide (2026-12-14: an
+    MCP agent had no way to read the playbook; clients rarely read resources)."""
     names = [s["name"] for s in mcp.tool_specs()]
     assert names == ["snapshot", "tap", "type", "scroll", "swipe", "action", "key", "wait",
-                     "launch", "shot", "logs", "crashes", "devices", "doctor", "diagnose"]
+                     "launch", "shot", "logs", "crashes", "devices", "doctor", "diagnose", "guide"]
 
 
 def test_descriptions_are_short():
@@ -240,11 +241,43 @@ def test_descriptions_keep_their_case():
 
 def test_every_guide_example_is_a_valid_tool_call():
     specs = {s["name"]: s for s in mcp.tool_specs()}
-    ex = mcp.guide_examples(mcp.guide())
-    assert ex
-    for name, keys in ex:
-        assert name in specs, name
-        assert set(keys) <= set(specs[name]["inputSchema"]["properties"]), (name, keys)
+    for text in (mcp.guide(), mcp.instructions()):
+        ex = mcp.guide_examples(text)
+        assert ex
+        for name, keys in ex:
+            assert name in specs, name
+            assert set(keys) <= set(specs[name]["inputSchema"]["properties"]), (name, keys)
+
+
+def test_instructions_name_the_diagnosis_tools_and_fit():
+    t = mcp.instructions()
+    assert len(t) <= 1000 and "crashes" in t and "logs" in t and "iPhone" in t
+    assert t.rstrip().endswith("resources.") or "guide" in t.splitlines()[-1]
+    assert "--" not in t        # tool-call form, not CLI flags
+
+
+def test_guide_tool_returns_a_topic():
+    spec = next(s for s in mcp.tool_specs() if s["name"] == "guide")
+    assert mcp.build_argv(spec, {"topic": "debug"})[:2] == ["guide", "debug"]
+    assert spec["annotations"]["readOnlyHint"]
+
+
+def test_topic_resources_list():
+    import anyio
+    from droidctl.guidance import GUIDE_TOPICS
+    server = mcp.build_server(backend=object())
+    h = server._request_handlers["resources/list"]
+    res = anyio.run(lambda: h.handler(None, None))
+    uris = {str(r.uri) for r in res.resources}
+    assert "droidctl://guide" in uris
+    assert {f"droidctl://guide/{t}" for t in GUIDE_TOPICS} <= uris
+
+
+def test_when_clauses():
+    d = {s["name"]: s["description"] for s in mcp.tool_specs()}
+    for n in ("logs", "crashes", "wait", "launch", "shot"):
+        assert any(w in d[n] for w in ("when", "after", "if")), n
+    assert "Android" in d["crashes"]
 
 
 def test_mcp_text_carries_warning_toast_and_between_calls():

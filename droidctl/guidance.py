@@ -20,7 +20,7 @@ PLAYBOOK = [
     Row("`launch` failed with `timeout`",
         "`crashes --pkg PKG --since 2m`, then `logs --pkg PKG --level E`; "
         "only after that retry with `launch PKG --stop`",
-        "an app that dies on start never shows a window", "android", "debug", True, True),
+        "an app that dies on start never shows a window", "android", "debug", True, False),
     Row("an \"isn't responding\" dialog, or the app froze",
         "`crashes --pkg PKG --kind anr --full`, then `logs --pkg PKG --level W`",
         "an ANR's reason and thread dump are only in its full body", "android", "debug", True, False),
