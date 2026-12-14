@@ -56,6 +56,7 @@ class Session:
         self._state_loaded = False
         self.from_cache = False                # the target was resolved on _TREE_CACHE's tree
         self._adb_device = None
+        self._home_pkg = False                 # False: not resolved yet (None is a resolved "unknown")
 
     # -- connection
     @property
@@ -212,6 +213,23 @@ class Session:
         if self._adb_device is None:
             self._adb_device = dev.adb_device(self.serial)
         return self._adb_device
+
+    @property
+    def home_pkg(self):
+        """The launcher's package (Android), resolved once per session; None on iOS or when unknown."""
+        if self._home_pkg is False:
+            self._home_pkg = None
+            if not self.ios:
+                try:
+                    out = self.shell("cmd", "package", "resolve-activity", "--brief",
+                                     "-a", "android.intent.action.MAIN",
+                                     "-c", "android.intent.category.HOME", check=False)
+                    last = next((ln.strip() for ln in reversed((out or "").splitlines()) if ln.strip()), "")
+                    if "/" in last and " " not in last:
+                        self._home_pkg = last.split("/", 1)[0] or None
+                except UserError:
+                    pass
+        return self._home_pkg
 
     def shell(self, *cmd, timeout=30, check=True):
         """`adb shell CMD...` over the server's shell_v2 protocol: stdout, with a real
@@ -514,9 +532,9 @@ def _settle(a):
 def _pre_lines(sess, t):
     """What the agent last saw: the fresh pre-action snapshot if we took one, else the saved state."""
     if t is not None and t.pre is not None:
-        return {"lines": S.flat_lines(t.pre), "sig": t.pre.sig}
+        return {"lines": S.flat_lines(t.pre), "sig": t.pre.sig, "pkg": t.pre.pkg}
     st = sess.state or {}
-    return {"lines": st.get("lines", []), "sig": st.get("sig")}
+    return {"lines": st.get("lines", []), "sig": st.get("sig"), "pkg": st.get("pkg")}
 
 
 def _event_summary(events):
@@ -662,7 +680,10 @@ def _transitional(snap):
 
 
 HANDLED_NO_CHANGE = ("unchanged, but the app received the click (click event): it was handled; "
-                     "do not tap again. Its effect may not be visible here (logged, background work)")
+                     "do not tap again. Its effect may not be visible here (logged, background work); "
+                     "to see what the app did: droidctl logs --pkg {pkg} --level W")
+CRASH_HINT = ("the app may have crashed: droidctl crashes --pkg {pkg} --since 2m "
+              "(then droidctl logs --pkg {pkg} --level E; more: droidctl guide debug)")
 
 
 def finish(sess, a, method, reply, pre, t=None, warning=None, extra=None):
@@ -730,7 +751,8 @@ def finish(sess, a, method, reply, pre, t=None, warning=None, extra=None):
     else:
         lines = changes[:DIFF_MAX]
         more = len(changes) - len(lines)
-        quiet = [HANDLED_NO_CHANGE if handled and method != "gesture-fallback" else "unchanged"]
+        quiet = [HANDLED_NO_CHANGE.format(pkg=post.pkg) if handled and method != "gesture-fallback"
+                 else "unchanged"]
         text = "\n".join([S.header(post, opts)] + (lines or quiet)
                          + ([f"… {more} more changed lines (snapshot --diff shows them all)"] if more > 0 else []))
     out = {
@@ -759,6 +781,10 @@ def finish(sess, a, method, reply, pre, t=None, warning=None, extra=None):
         out["screen_warnings"] = post.warnings
     if loading_ms:
         out["loading_ms"] = loading_ms             # waited for a spinner the action brought up
+    if (new_screen and not sess.ios and pre.get("pkg") and post.pkg != pre["pkg"]
+            and post.pkg == sess.home_pkg):
+        out["warning"] = (out.get("warning") + "; " if out.get("warning") else "") + \
+            CRASH_HINT.format(pkg=pre["pkg"])
     if still_loading:
         out["warning"] = (out.get("warning") + "; " if out.get("warning") else "") + \
             f"still loading after {LOADING_WAIT_S:.0f} s (a spinner is on screen): wait --role progress --gone"
@@ -2041,7 +2067,7 @@ def _after_launch(sess, a, pkg, pre, t0):
         if e.kind != "timeout":
             raise
         raise UserError(f"{pkg} did not come to the front within {timeout_ms / 1000:g}s", "timeout",
-                        hint="check `droidctl logs --pkg " + pkg + "` for a crash")
+                        hint=CRASH_HINT.format(pkg=pkg))
     s = _settle(a) or {"quiet_ms": SETTLE_QUIET_MS, "timeout_ms": SETTLE_CAP_MS}
     idle = sess.call("wait_idle", s["quiet_ms"], max(s["timeout_ms"], 3000))
     out = finish(sess, a, "launch", {"events": idle.get("events")}, pre,

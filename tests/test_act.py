@@ -1186,3 +1186,81 @@ def test_ios_only_hints_name_commands_not_repo_docs():
     import inspect
     src = inspect.getsource(act)
     assert "IOS-INTEGRATION.md §6 lists" not in src and "planned source (IOS-HANDOFF.md)" not in src
+
+
+# --- hints that name the next command ----------------------------------------
+RESOLVE = "cmd package resolve-activity"
+APP_PKG = "dev.droidctl.testapp"
+
+
+def _launcher_shell(pkg):
+    return lambda cmd: (f"priority=0 preferredOrder=0\n{pkg}/.Home\n" if " ".join(cmd).startswith(RESOLVE) else "")
+
+
+def _landing(monkeypatch, launcher_pkg, post="real-launcher-home"):
+    """Tap '+' in the test app; the app is gone and `post` (another package) is on screen."""
+    s = session(monkeypatch, tree("cart_inc-a"), shell=_launcher_shell(launcher_pkg))
+    s._client.act_replies = [{"performed": True, "clicked_event": True, "tree": _fx(post)}]
+    return s
+
+
+def _fx(name):
+    t = json.loads((FIX.parent / "trees" / f"{name}.json").read_text())
+    return t.get("tree", t)
+
+
+def test_landing_on_home_suggests_crashes(home, monkeypatch):
+    s = _landing(monkeypatch, "com.sec.android.app.launcher")
+    out = act.cmd_tap(args(target=str(plus_ref())))
+    assert out["new_screen"] and f"droidctl crashes --pkg {APP_PKG}" in out["warning"]
+    assert "droidctl guide debug" in out["warning"]
+
+
+def test_new_app_that_is_not_home_gets_no_crash_hint(home, monkeypatch):
+    s = _landing(monkeypatch, "com.some.other.launcher")
+    out = act.cmd_tap(args(target=str(plus_ref())))
+    assert out["new_screen"] and "crashes" not in (out.get("warning") or "")
+
+
+def test_unresolvable_home_gets_no_crash_hint(home, monkeypatch):
+    s = session(monkeypatch, tree("cart_inc-a"), shell=lambda cmd: "No activity found")
+    s._client.act_replies = [{"performed": True, "clicked_event": True, "tree": _fx("real-launcher-home")}]
+    out = act.cmd_tap(args(target=str(plus_ref())))
+    assert out["new_screen"] and "crashes" not in (out.get("warning") or "")
+    assert s.home_pkg is None
+
+
+def test_home_pkg_is_resolved_once(home, monkeypatch):
+    s = _landing(monkeypatch, "com.sec.android.app.launcher")
+    act.cmd_tap(args(target=str(plus_ref())))
+    s._client.current = tree("cart_inc-a")
+    s.save(S.build(tree("cart_inc-a")))
+    s._client.act_replies = [{"performed": True, "clicked_event": True, "tree": _fx("real-launcher-home")}]
+    act.cmd_tap(args(target=str(plus_ref())))
+    assert sum(1 for c in s.shell_calls if " ".join(c).startswith(RESOLVE)) == 1
+
+
+def test_no_device_call_when_the_screen_does_not_change_package(home, monkeypatch):
+    s = session(monkeypatch, tree("cart_inc-a"), shell=_launcher_shell("x"))
+    s._client.act_replies = [{"performed": True, "clicked_event": True, "tree": tree("cart_inc-b")}]
+    act.cmd_tap(args(target=str(plus_ref())))
+    assert not any(" ".join(c).startswith(RESOLVE) for c in s.shell_calls)
+
+
+def test_launch_timeout_hint_names_crashes(home, monkeypatch):
+    s = session(monkeypatch, tree("cart_inc-a"), shell=lambda cmd: "package:" if cmd[0] == "pm" else "")
+    s._client.call = lambda m, params=None, timeout=10.0, **kw: (_ for _ in ()).throw(
+        UserError("no window", "timeout")) if m == "wait_for" else {}
+    la = argparse.Namespace(device="FAKE", json=True, pkg="com.example.app", stop=False, clear=False,
+                            activity="com.example.app/.Main", timeout=0.1, settle=None, no_auto_setup=True)
+    with pytest.raises(UserError) as e:
+        act.cmd_launch(la)
+    assert e.value.kind == "timeout"
+    assert "droidctl crashes --pkg com.example.app --since 2m" in e.value.hint
+
+
+def test_handled_without_change_points_at_logs(home, monkeypatch):
+    s = session(monkeypatch, tree("cart_inc-a"))
+    s._client.act_replies = [{"performed": True, "clicked_event": True, "tree": tree("cart_inc-a")}]
+    out = act.cmd_tap(args(target=str(plus_ref())))
+    assert f"droidctl logs --pkg {APP_PKG}" in out["text"] and "do not tap again" in out["text"]
