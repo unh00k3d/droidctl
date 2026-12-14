@@ -1,0 +1,2 @@
+screen com.android.systemui  sig=ea87  keyboard=hidden  dialog=no
+(no elements: nothing on screen is labelled or actionable)

@@ -1,0 +1,608 @@
+{
+  "meta": {
+    "name": "real-testapp-crash-dialog",
+    "captured": "2026-12-14T11:52:49+00:00",
+    "manufacturer": "samsung",
+    "model": "SM-N950F",
+    "sdk": 28,
+    "release": "9",
+    "screen": {
+      "w": 1080,
+      "h": 2220,
+      "density": 420,
+      "rotation": 0,
+      "on": true,
+      "locked": false
+    },
+    "agent": {
+      "version": "0.4.3",
+      "versionCode": 11
+    },
+    "package": "com.android.systemui",
+    "activity": null,
+    "not_important": false,
+    "settled": true,
+    "dump_ms": 69,
+    "nodes": 22,
+    "degraded": false,
+    "note": "TESTAPP crash: the 'has stopped' dialog (systemui) is up; the crashed app window has no root"
+  },
+  "tree": {
+    "gen": 24,
+    "dump": 137399444,
+    "degraded": false,
+    "ms": 69,
+    "nodes": 22,
+    "screen": {
+      "w": 1080,
+      "h": 2220,
+      "density": 420,
+      "rotation": 0,
+      "on": true,
+      "locked": false
+    },
+    "windows": [
+      {
+        "id": 1789,
+        "type": "system",
+        "layer": 3,
+        "bounds": [
+          0,
+          2094,
+          1080,
+          2220
+        ],
+        "title": "Navigation bar",
+        "pkg": "com.android.systemui",
+        "root": {
+          "handle": 1,
+          "class": "android.widget.FrameLayout",
+          "pkg": "com.android.systemui",
+          "id": "com.android.systemui:id/navigation_bar_frame",
+          "bounds": [
+            0,
+            2094,
+            1080,
+            2220
+          ],
+          "flags": [
+            "enabled"
+          ],
+          "actions": [
+            "select",
+            "clear_selection",
+            "show_on_screen"
+          ],
+          "children": [
+            {
+              "handle": 5,
+              "class": "android.widget.FrameLayout",
+              "bounds": [
+                0,
+                2094,
+                1080,
+                2220
+              ],
+              "drawingOrder": 1,
+              "flags": [
+                "enabled"
+              ],
+              "actions": [
+                "select",
+                "clear_selection",
+                "show_on_screen"
+              ],
+              "children": [
+                {
+                  "handle": 12,
+                  "class": "android.widget.ImageView",
+                  "id": "com.android.systemui:id/recent_apps",
+                  "desc": "Recents",
+                  "bounds": [
+                    118,
+                    2094,
+                    357,
+                    2220
+                  ],
+                  "drawingOrder": 1,
+                  "flags": [
+                    "clickable",
+                    "focusable",
+                    "enabled"
+                  ],
+                  "actions": [
+                    "focus",
+                    "select",
+                    "clear_selection",
+                    "set_selection",
+                    "show_on_screen",
+                    "click",
+                    "long_click"
+                  ]
+                },
+                {
+                  "handle": 13,
+                  "class": "android.widget.ImageView",
+                  "id": "com.android.systemui:id/back",
+                  "desc": "Back",
+                  "bounds": [
+                    723,
+                    2094,
+                    962,
+                    2220
+                  ],
+                  "drawingOrder": 2,
+                  "flags": [
+                    "clickable",
+                    "longClickable",
+                    "focusable",
+                    "enabled"
+                  ],
+                  "actions": [
+                    "focus",
+                    "select",
+                    "clear_selection",
+                    "set_selection",
+                    "show_on_screen",
+                    "click",
+                    "long_click"
+                  ]
+                },
+                {
+                  "handle": 14,
+                  "class": "android.widget.ImageView",
+                  "id": "com.android.systemui:id/home",
+                  "desc": "Home",
+                  "bounds": [
+                    420,
+                    2094,
+                    659,
+                    2220
+                  ],
+                  "drawingOrder": 8,
+                  "flags": [
+                    "clickable",
+                    "focusable",
+                    "enabled"
+                  ],
+                  "actions": [
+                    "focus",
+                    "select",
+                    "clear_selection",
+                    "set_selection",
+                    "show_on_screen",
+                    "click",
+                    "long_click"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": 1785,
+        "type": "type_-1",
+        "layer": 2,
+        "bounds": [
+          1038,
+          470,
+          1080,
+          899
+        ],
+        "pkg": "com.samsung.android.app.cocktailbarservice",
+        "root": {
+          "handle": 2,
+          "class": "android.widget.FrameLayout",
+          "pkg": "com.samsung.android.app.cocktailbarservice",
+          "bounds": [
+            1013,
+            470,
+            1080,
+            899
+          ],
+          "flags": [
+            "enabled"
+          ],
+          "actions": [
+            "select",
+            "clear_selection",
+            "show_on_screen"
+          ],
+          "children": [
+            {
+              "handle": 6,
+              "class": "android.widget.FrameLayout",
+              "id": "com.samsung.android.app.cocktailbarservice:id/trigger_layout",
+              "desc": "Edge panel handle",
+              "tooltip": "Edge panel handle",
+              "bounds": [
+                1069,
+                470,
+                1080,
+                899
+              ],
+              "drawingOrder": 4,
+              "flags": [
+                "enabled"
+              ],
+              "actions": [
+                "select",
+                "clear_selection",
+                "set_selection",
+                "show_on_screen",
+                "show_tooltip"
+              ]
+            },
+            {
+              "handle": 7,
+              "class": "android.view.View",
+              "id": "com.samsung.android.app.cocktailbarservice:id/out_touch_region_view",
+              "bounds": [
+                1118,
+                470,
+                1080,
+                899
+              ],
+              "size": [
+                0,
+                429
+              ],
+              "visible": false,
+              "drawingOrder": 1,
+              "flags": [
+                "clickable",
+                "enabled"
+              ],
+              "actions": [
+                "select",
+                "clear_selection",
+                "click",
+                "show_on_screen"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": 1791,
+        "type": "system",
+        "layer": 1,
+        "bounds": [
+          0,
+          0,
+          1080,
+          63
+        ],
+        "pkg": "com.android.systemui",
+        "root": {
+          "handle": 3,
+          "class": "android.widget.FrameLayout",
+          "pkg": "com.android.systemui",
+          "bounds": [
+            0,
+            0,
+            1080,
+            63
+          ],
+          "flags": [
+            "enabled"
+          ],
+          "actions": [
+            "select",
+            "clear_selection",
+            "show_on_screen"
+          ],
+          "children": [
+            {
+              "handle": 8,
+              "class": "android.widget.FrameLayout",
+              "id": "com.android.systemui:id/status_bar",
+              "pane": "Status bar",
+              "bounds": [
+                0,
+                0,
+                1080,
+                63
+              ],
+              "drawingOrder": 1,
+              "flags": [
+                "enabled"
+              ],
+              "actions": [
+                "select",
+                "clear_selection",
+                "show_on_screen"
+              ],
+              "children": [
+                {
+                  "handle": 15,
+                  "class": "android.widget.TextView",
+                  "id": "com.android.systemui:id/clock",
+                  "text": "14:52",
+                  "desc": "14:52",
+                  "bounds": [
+                    56,
+                    0,
+                    164,
+                    63
+                  ],
+                  "drawingOrder": 2,
+                  "flags": [
+                    "enabled"
+                  ],
+                  "actions": [
+                    "select",
+                    "clear_selection",
+                    "set_selection",
+                    "show_on_screen"
+                  ]
+                },
+                {
+                  "handle": 16,
+                  "class": "android.widget.ImageView",
+                  "desc": "Google Play Store notification: Make checkout more secure",
+                  "bounds": [
+                    164,
+                    0,
+                    214,
+                    63
+                  ],
+                  "drawingOrder": 3,
+                  "flags": [
+                    "enabled"
+                  ],
+                  "actions": [
+                    "select",
+                    "clear_selection",
+                    "set_selection",
+                    "show_on_screen"
+                  ]
+                },
+                {
+                  "handle": 17,
+                  "class": "android.widget.ImageView",
+                  "desc": "Android system notification: Certificate authority installed",
+                  "bounds": [
+                    214,
+                    0,
+                    264,
+                    63
+                  ],
+                  "drawingOrder": 4,
+                  "flags": [
+                    "enabled"
+                  ],
+                  "actions": [
+                    "select",
+                    "clear_selection",
+                    "set_selection",
+                    "show_on_screen"
+                  ]
+                },
+                {
+                  "handle": 18,
+                  "class": "android.widget.ImageView",
+                  "desc": "الجزيرة 360 notification: دراما سورية جديدة.. حصريا",
+                  "bounds": [
+                    264,
+                    0,
+                    314,
+                    63
+                  ],
+                  "drawingOrder": 5,
+                  "flags": [
+                    "enabled"
+                  ],
+                  "actions": [
+                    "select",
+                    "clear_selection",
+                    "set_selection",
+                    "show_on_screen"
+                  ]
+                },
+                {
+                  "handle": 19,
+                  "class": "android.widget.ImageView",
+                  "desc": "Ringer silent.",
+                  "bounds": [
+                    864,
+                    2,
+                    902,
+                    60
+                  ],
+                  "drawingOrder": 13,
+                  "flags": [
+                    "enabled"
+                  ],
+                  "actions": [
+                    "select",
+                    "clear_selection",
+                    "set_selection",
+                    "show_on_screen"
+                  ]
+                },
+                {
+                  "handle": 20,
+                  "class": "android.widget.FrameLayout",
+                  "id": "com.android.systemui:id/wifi_combo",
+                  "desc": "Wi-Fi signal full.",
+                  "bounds": [
+                    902,
+                    2,
+                    956,
+                    60
+                  ],
+                  "drawingOrder": 14,
+                  "flags": [
+                    "enabled"
+                  ],
+                  "actions": [
+                    "select",
+                    "clear_selection",
+                    "set_selection",
+                    "show_on_screen"
+                  ]
+                },
+                {
+                  "handle": 21,
+                  "class": "android.widget.ImageView",
+                  "id": "com.android.systemui:id/mobile_signal",
+                  "desc": "Phone signal full.",
+                  "bounds": [
+                    956,
+                    12,
+                    995,
+                    49
+                  ],
+                  "drawingOrder": 15,
+                  "flags": [
+                    "enabled"
+                  ],
+                  "actions": [
+                    "select",
+                    "clear_selection",
+                    "set_selection",
+                    "show_on_screen"
+                  ]
+                },
+                {
+                  "handle": 22,
+                  "class": "android.widget.LinearLayout",
+                  "id": "com.android.systemui:id/battery",
+                  "desc": "Battery charging, 100 percent.",
+                  "bounds": [
+                    1003,
+                    0,
+                    1024,
+                    63
+                  ],
+                  "drawingOrder": 17,
+                  "flags": [
+                    "enabled"
+                  ],
+                  "actions": [
+                    "select",
+                    "clear_selection",
+                    "set_selection",
+                    "show_on_screen"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": 1795,
+        "type": "system",
+        "layer": 0,
+        "bounds": [
+          -5,
+          1583,
+          1073,
+          2088
+        ],
+        "title": "droidctl test app keeps stopping",
+        "pkg": "android",
+        "active": true,
+        "focused": true,
+        "root": {
+          "handle": 4,
+          "class": "android.widget.FrameLayout",
+          "pkg": "android",
+          "bounds": [
+            1,
+            1589,
+            1079,
+            2094
+          ],
+          "flags": [
+            "enabled"
+          ],
+          "actions": [
+            "select",
+            "clear_selection",
+            "show_on_screen"
+          ],
+          "children": [
+            {
+              "handle": 9,
+              "class": "android.widget.TextView",
+              "id": "android:id/alertTitle",
+              "text": "droidctl test app keeps stopping",
+              "bounds": [
+                64,
+                1652,
+                1016,
+                1730
+              ],
+              "drawingOrder": 1,
+              "flags": [
+                "enabled"
+              ],
+              "actions": [
+                "select",
+                "clear_selection",
+                "set_selection",
+                "show_on_screen"
+              ]
+            },
+            {
+              "handle": 10,
+              "class": "android.widget.Button",
+              "id": "android:id/aerr_app_info",
+              "text": "App info",
+              "bounds": [
+                1,
+                1769,
+                1079,
+                1900
+              ],
+              "drawingOrder": 3,
+              "flags": [
+                "clickable",
+                "focusable",
+                "enabled"
+              ],
+              "actions": [
+                "focus",
+                "select",
+                "clear_selection",
+                "click",
+                "set_selection",
+                "show_on_screen"
+              ]
+            },
+            {
+              "handle": 11,
+              "class": "android.widget.Button",
+              "id": "android:id/aerr_close",
+              "text": "Close app",
+              "bounds": [
+                1,
+                1900,
+                1079,
+                2031
+              ],
+              "drawingOrder": 4,
+              "flags": [
+                "clickable",
+                "focusable",
+                "enabled"
+              ],
+              "actions": [
+                "focus",
+                "select",
+                "clear_selection",
+                "click",
+                "set_selection",
+                "show_on_screen"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -694,7 +694,9 @@ CRASH_HINT = ("the app may have crashed: droidctl crashes --pkg {pkg} --since 2m
 
 
 # An action that leaves the app on purpose: landing on the launcher after it is not a crash.
-NAVIGATION_METHODS = frozenset({"home", "back", "recents"})
+NAVIGATION_METHODS = frozenset({"home", "back", "recents", "notifications", "quick-settings", "quick_settings"})
+# Where a crash or ANR dialog is drawn ("app has stopped"); permission dialogs are not in this set.
+CRASH_SURFACES = frozenset({"com.android.systemui", "android"})
 NAVIGATION_KEYS = frozenset({3, 4, 187, "KEYCODE_HOME", "KEYCODE_BACK", "KEYCODE_APP_SWITCH"})
 
 
@@ -795,7 +797,7 @@ def finish(sess, a, method, reply, pre, t=None, warning=None, extra=None):
         out["loading_ms"] = loading_ms             # waited for a spinner the action brought up
     navigated = method in NAVIGATION_METHODS or (extra or {}).get("code") in NAVIGATION_KEYS
     if (new_screen and not navigated and not sess.ios and pre.get("pkg") and post.pkg != pre["pkg"]
-            and post.pkg == sess.home_pkg):
+            and (post.pkg in CRASH_SURFACES or post.pkg == sess.home_pkg)):
         out["warning"] = (out.get("warning") + "; " if out.get("warning") else "") + \
             CRASH_HINT.format(pkg=pre["pkg"])
     if still_loading:

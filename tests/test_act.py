@@ -1301,3 +1301,24 @@ def test_not_performed_into_another_package_does_not_tap_by_position(home, monke
     out = act.cmd_tap(args(target=str(plus_ref())))
     assert "the screen is now com.sec.android.app.launcher" in out["warning"]
     assert s._client.count("gesture") == 0
+
+
+def test_landing_on_the_crash_dialog_suggests_crashes(home, monkeypatch):
+    """Real capture (SM-N950F): the test app's Crash button leaves com.android.systemui
+    (the "has stopped" dialog) on screen, not the launcher; home is not even resolved."""
+    s = session(monkeypatch, tree("cart_inc-a"), shell=_launcher_shell("com.sec.android.app.launcher"))
+    s._client.act_replies = [{"performed": True, "clicked_event": True, "tree": _fx("real-testapp-crash-dialog")}]
+    out = act.cmd_tap(args(target=str(plus_ref())))
+    assert out["screen"]["pkg"] == "com.android.systemui"
+    assert f"droidctl crashes --pkg {APP_PKG}" in out["warning"]
+    assert not any(" ".join(c).startswith(RESOLVE) for c in s.shell_calls)
+
+
+def test_notifications_command_gets_no_crash_hint(home, monkeypatch):
+    s = session(monkeypatch, tree("cart_inc-a"))
+    dialog = _fx("real-testapp-crash-dialog")
+    s._client.current = dialog
+    s._client.call = lambda m, params=None, timeout=10.0, **kw: (
+        {"performed": True, "tree": dialog} if m == "global_action" else {})
+    out = act.cmd_notifications(args())
+    assert out["new_screen"] and "crashes" not in (out.get("warning") or "")
