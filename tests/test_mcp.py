@@ -292,3 +292,14 @@ def test_mcp_text_does_not_repeat_a_warning():
     payload = {"ok": True, "warning": "W1", "text": "x"}
     blocks, _, _ = mcp.result_for({"name": "tap"}, payload, "x\n! W1", 0)
     assert blocks[0]["text"].count("W1") == 1
+
+
+def test_crashes_advice_is_android_only():
+    launch = next(s for s in mcp.tool_specs() if s["name"] == "launch")["description"]
+    assert "crashes" in launch and "Android" in launch
+    assert len(launch) <= 220 and launch.count(". ") <= 1
+    t = mcp.instructions()
+    assert len(t) <= 1000
+    for line in t.splitlines():
+        if "crashes" in line:
+            assert "Android" in line, line

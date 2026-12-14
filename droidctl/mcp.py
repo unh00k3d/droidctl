@@ -32,8 +32,8 @@ TOOLS = [
                   "taps the screen's back button; keys: enter only."),
     ("wait", "wait", "Wait for a UI state (element text/role appears, goes away or changes); use it after an "
                      "action that loads something. Seconds."),
-    ("launch", "launch", "Launch an app by package or bundle id; if it times out, check `crashes` and `logs` "
-                         "before retrying."),
+    ("launch", "launch", "Launch an app by package or bundle id; if it times out, check `crashes` (on Android) "
+                         "and `logs` before retrying."),
     ("shot", "shot", "A screenshot of the screen as a JPEG image (downscaled), optionally with ref marks; use it when "
                      "you need pixels (colours, images)."),
     ("logs", "logs", "The app's logcat; use when an app misbehaves: pkg + level E/W (Android; the iPhone's "
@@ -379,8 +379,8 @@ def _span_to_call(span):
 
 
 def _mcp_run(run):
-    """A playbook `run` with each CLI span rewritten as a tool call; a span with no tool is dropped
-    along with its connector (the playbook's mcp rows all have tools; this keeps a mistake visible)."""
+    """A playbook `run` with each CLI span rewritten as a tool call; a span with no tool is kept as
+    written (the playbook's mcp rows all have tools; this keeps a mistake visible)."""
     import re
     def sub(m):
         call = _span_to_call(m.group(1))
@@ -390,7 +390,9 @@ def _mcp_run(run):
 
 def _playbook_lines(indent=""):
     from droidctl.guidance import PLAYBOOK
-    return "\n".join(f"{indent}if {r.symptom} → {_mcp_run(r.run)}" for r in PLAYBOOK if r.mcp)
+    return "\n".join(f"{indent}if {r.symptom} → {_mcp_run(r.run)}"
+                     + (" (Android)" if r.platforms == "android" else "")
+                     for r in PLAYBOOK if r.mcp)
 
 
 def instructions():
