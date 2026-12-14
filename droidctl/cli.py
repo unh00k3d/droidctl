@@ -272,6 +272,12 @@ def _setup_ua(serial, d, keep_a11y=False):
     return out
 
 
+def _kept_line(k, path):
+    if k["reason"] == "edited":
+        return f"kept your edited {path}; droidctl skill install --force updates it"
+    return f"kept {path} (not written by this droidctl); droidctl skill install --force replaces it"
+
+
 def _render_skills(p):
     sk = p.get("skills")
     if not sk:
@@ -284,8 +290,7 @@ def _render_skills(p):
                       "session; --no-skills to skip)", highlight=False)
     for k in sk.get("kept", []):
         path = os.path.join(sk["root"], k["name"], "SKILL.md")
-        console.print(f"  kept your {k['reason']} {path}; droidctl skill install --force updates it",
-                      highlight=False, markup=False)
+        console.print(_kept_line(k, path), highlight=False, markup=False)
 
 
 def render_setup(p):
@@ -1332,8 +1337,8 @@ def render_skill(p):
         if p[key]:
             console.print(f"[green]{key}[/green] {', '.join(p[key])}")
     for k in p["kept"]:
-        console.print(f"kept your {k['reason']} {os.path.join(p['root'], k['name'], 'SKILL.md')}; "
-                      "droidctl skill install --force updates it", highlight=False, markup=False)
+        console.print(_kept_line(k, os.path.join(p["root"], k["name"], "SKILL.md")),
+                      highlight=False, markup=False)
     console.print("[dim]Claude Code loads them next session[/dim]")
 
 

@@ -6,6 +6,7 @@ the user edited (or one that isn't ours) untouched.
 """
 import hashlib
 import os
+import tempfile
 import re
 
 DEFAULT_ROOT = "~/.claude/skills"
@@ -25,14 +26,14 @@ def _split(text):
 def marked(text):
     from droidctl import __version__
     head, body = _split(text)
-    return f"{head}<!-- droidctl-skill v={__version__} sha={_sha(body)} -->\n{body}"
+    return f"{head}<!-- droidctl-skill v={__version__} sha={_sha(head + body)} -->\n{body}"
 
 
 def _parse(text):
     """(sha in the marker, body below it), or None without a marker right after the frontmatter."""
     head, rest = _split(text)
     m = _MARKER_RE.match(rest)
-    return (m.group(2), rest[m.end():]) if m else None
+    return (m.group(2), head + rest[m.end():]) if m else None
 
 
 def names():
@@ -50,7 +51,7 @@ def status(path, name=None):
     if not os.path.exists(path):
         return "missing"
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             text = f.read()
     except (OSError, UnicodeDecodeError):
         return "foreign"
@@ -67,6 +68,19 @@ def status(path, name=None):
         return "stale"
 
 
+def _write(path, text):
+    """Atomic: a truncated file would read as edited/foreign forever."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".SKILL.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
 def install(root, force=False):
     root = os.path.expanduser(root)
     out = {"root": root, "installed": [], "updated": [], "current": [], "kept": []}
@@ -80,8 +94,7 @@ def install(root, force=False):
             out["kept"].append({"name": name, "reason": st})
             continue
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w") as f:
-            f.write(_want(name))
+        _write(path, _want(name))
         out["installed" if st == "missing" else "updated"].append(name)
     return out
 
@@ -94,7 +107,7 @@ def uninstall(root):
         path = os.path.join(d, "SKILL.md")
         if not os.path.isdir(d):
             continue
-        ours = os.path.exists(path) and status(path, name) in ("current", "stale", "edited")
+        ours = os.path.exists(path) and status(path, name) in ("current", "stale")
         if ours and os.listdir(d) == ["SKILL.md"]:
             os.remove(path)
             os.rmdir(d)
@@ -111,5 +124,5 @@ def install_default():
         return None
     try:
         return install(DEFAULT_ROOT)
-    except OSError as e:
+    except Exception as e:      # setup never fails because of skills
         return {"warning": f"could not write skills: {e}"}

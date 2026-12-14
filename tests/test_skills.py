@@ -35,7 +35,7 @@ def test_second_install_is_a_no_op(tmp_path):
 
 def test_stale_skill_is_refreshed(tmp_path):
     skills.install(str(tmp_path))
-    old = guidance.skill_text("debug").replace("droidctl", "droidctl", 1) + "old line\n"
+    old = guidance.skill_text("debug") + "old line\n"
     open(p(tmp_path, "droidctl-debug"), "w").write(skills.marked(old))
     assert skills.status(p(tmp_path, "droidctl-debug")) == "stale"
     out = skills.install(str(tmp_path))
@@ -144,3 +144,39 @@ def test_auto_setup_installs_and_notes_on_stderr(tmp_path, monkeypatch, capsys):
 def test_doctor_skills_check_is_info_only(tmp_path):
     res = cli.doctor_verdict({"ok": True, "checks": [{"name": "skills", "ok": None, "detail": "x"}]})
     assert res["verdict"] == "ready"
+
+
+def test_install_keeps_a_frontmatter_edit(tmp_path):
+    skills.install(str(tmp_path))
+    f = p(tmp_path, "droidctl")
+    text = open(f).read().replace("description:", "description: MINE ", 1)
+    open(f, "w").write(text)
+    assert skills.status(f) == "edited"
+    assert skills.install(str(tmp_path))["kept"] == [{"name": "droidctl", "reason": "edited"}]
+    assert open(f).read() == text
+
+
+def test_uninstall_keeps_an_edited_skill(tmp_path):
+    skills.install(str(tmp_path))
+    open(p(tmp_path, "droidctl"), "a").write("mine\n")
+    out = skills.uninstall(str(tmp_path))
+    assert "droidctl" in out["kept"] and "droidctl" not in out["removed"]
+    assert os.path.exists(p(tmp_path, "droidctl"))
+
+
+def test_install_default_turns_any_error_into_a_warning(tmp_path, monkeypatch):
+    (tmp_path / "home" / ".claude").mkdir(parents=True)
+    monkeypatch.setattr(skills, "_write", lambda *a: (_ for _ in ()).throw(UnicodeEncodeError("ascii", "x", 0, 1, "bad")))
+    assert "could not write skills" in skills.install_default()["warning"]
+    _fake_device(monkeypatch)
+    assert cli.cmd_setup(argparse.Namespace(device=None, json=True))["ok"]
+
+
+def test_render_skills_lines(capsys):
+    cli._render_skills({"skills": {"root": "/r", "installed": ["droidctl"], "updated": [], "current": [],
+                                   "kept": [{"name": "droidctl-debug", "reason": "edited"},
+                                            {"name": "droidctl-ios", "reason": "foreign"}]}})
+    out = " ".join(capsys.readouterr().out.split())
+    assert "installed droidctl skills into ~/.claude/skills" in out
+    assert "kept your edited /r/droidctl-debug/SKILL.md; droidctl skill install --force updates it" in out
+    assert "kept /r/droidctl-ios/SKILL.md (not written by this droidctl); droidctl skill install --force replaces it" in out
