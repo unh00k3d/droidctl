@@ -58,7 +58,7 @@ PLAYBOOK = [
         "`mark \"step\"` before each step; afterwards `logs --marks`",
         "marks cut logcat (and a proxy capture) into steps", "both", "debug", False, False),
     Row("what happened while you weren't looking",
-        "the next result's `between_calls`; `watch --timeout 5` for what comes next",
+        "the next result's `between_calls` (daemon mode only); `watch --timeout 5` for what comes next",
         "watch only sees events after it starts", "both", "debug", False, False),
     Row("you need an app's traffic",
         "`proxy on --app PKG`, `mark \"step\"` per step, `proxy log --failed`, always `proxy off`",
@@ -210,7 +210,10 @@ def _agents_block(name):
     if name == "playbook":
         return playbook_table(PLAYBOOK)
     out, fenced = [], False
-    for line in topic_text(name).splitlines():
+    body = topic_text(name)
+    if name == "debug":    # the playbook block above already has every row
+        body = body.replace(playbook_table([r for r in PLAYBOOK if r.topic == "debug"]), "")
+    for line in body.splitlines():
         if line.startswith("```"):
             fenced = not fenced
         elif not fenced:

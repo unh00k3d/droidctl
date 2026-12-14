@@ -23,11 +23,11 @@ def _replace_table(text, heading, table, to_end):
 
 
 def main():
-    text = PATH.read_text()
+    text = PATH.read_text(encoding="utf-8")
     text = guidance.render_agents_md(text)
     text = _replace_table(text, "## Error kinds\n", cli._error_kind_table(), False)
     text = _replace_table(text, "## All commands\n", cli._command_table(), True)
-    PATH.write_text(text)
+    PATH.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":

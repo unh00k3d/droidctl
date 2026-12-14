@@ -62,8 +62,8 @@ Waits block on the phone and return the moment the condition holds (no polling).
   5 s (`--max N` events, default 20; `--events TYPES` to choose; `--all` adds content and
   scroll churn). `wait --toast [TEXT]` blocks until a toast (containing TEXT) appears.
 - Both see only events after they start. A toast from the action you just ran is in that
-  result's `toast`, or in the next result's `between_calls` (daemon mode only: with `DROIDCTL_NO_DAEMON=1` or
-  `python -m droidctl` there is none); a later `wait --toast` misses it.
+  result's `toast`, or in the next result's `between_calls` (daemon mode only: with
+  `DROIDCTL_NO_DAEMON=1` or `python -m droidctl` there is none); a later `wait --toast` misses it.
 - iOS: `watch` works; `wait --toast` and `wait --activity` are `unsupported` (no toasts, no
   activities: use `wait --text` or `--window`).
 
@@ -83,6 +83,7 @@ Waits block on the phone and return the moment the condition holds (no polling).
 droidctl expect --role switch --text "Wi-Fi" --checked --json
 droidctl expect --text "Quantity" --value "3" --json
 droidctl expect --text "Loading" --gone --timeout 10 --json
+droidctl expect --text "Saved" --timeout 5 --json                 # present (within 5 s)
 droidctl expect 7 --disabled --json                              # also --enabled, --unchecked
 droidctl expect --id email --value "a@b.c" --json                # an input's text; --empty / --filled
 droidctl expect --role seekbar --value 50 --json                 # a slider's current value

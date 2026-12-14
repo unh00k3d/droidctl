@@ -158,6 +158,9 @@ def test_every_error_kind_the_code_raises_is_registered():
 
 def test_agents_md_guide_blocks_are_current():
     text = _read("AGENTS.md")
-    for name in ("playbook", "debug", "proxy", "ios"):
+    names = ("playbook", "debug", "proxy", "ios")
+    for name in names:
         assert f"<!-- BEGIN guide:{name} -->" in text
+        assert f"<!-- END guide:{name} -->" in text
+    assert sorted(m[1] for m in G._BLOCK.findall(text)) == sorted(names)
     assert G.render_agents_md(text) == text, "run: .venv/bin/python scripts/gen_docs.py"
