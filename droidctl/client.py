@@ -25,8 +25,9 @@ import time
 from droidctl import __version__
 
 # Commands that must run in the calling process: they manage the daemon itself
-# or own the process's stdio for their whole life.
-LOCAL = {"daemon", "serve", "mcp", "login", "logout"}
+# or own the process's stdio for their whole life; `guide` only reads the
+# package's text and must not start a daemon.
+LOCAL = {"daemon", "serve", "mcp", "login", "logout", "guide"}
 
 RESTART = -32010          # the daemon's reply to a client from another build
 

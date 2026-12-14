@@ -35,9 +35,10 @@ def test_the_bundled_apk_has_the_expected_version_code():
 
 def test_the_wheel_config_ships_the_apk_and_skill():
     text = (ROOT / "pyproject.toml").read_text()
-    assert '"droidctl.assets" = ["*.apk", "*.zip", "*.json"]' in text and 'droidctl = ["SKILL.md"]' in text
+    assert '"droidctl.assets" = ["*.apk", "*.zip", "*.json"]' in text and 'droidctl = ["guides/*.md"]' in text
     manifest = (ROOT / "MANIFEST.in").read_text()
     assert all(f"droidctl/assets/*.{ext}" in manifest for ext in ("apk", "zip", "json"))
+    assert "droidctl/guides/*.md" in manifest
 
 
 def test_proxy_app_is_bundled_with_a_matching_manifest():

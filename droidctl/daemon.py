@@ -42,7 +42,7 @@ log = logging.getLogger("droidctl.daemon")
 # snapshot is served while another agent's tap is in flight. Anything not
 # listed here (including commands added later) is treated as mutating.
 READ_ONLY = {"snapshot", "snap", "where", "current", "ping", "devices", "doctor", "events", "expect", "crashes",
-             "logs", "shot", "screenshot", "wait", "watch", "cheat", "version", "dump-fixture"}
+             "logs", "shot", "screenshot", "wait", "watch", "cheat", "version", "dump-fixture", "guide"}
 # After these the device's agent may have been restarted or removed.
 RESETS_SESSIONS = {"setup", "teardown"}
 # Event types worth telling the agent about when they happened between its calls.

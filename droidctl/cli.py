@@ -6,6 +6,9 @@ Quick start:
     droidctl ping           # round trip to the on-device agent
     droidctl doctor         # what is (not) working, and why
     droidctl cheat          # every command on one screen
+    droidctl guide debug    # what to run when an app crashes or does nothing
+
+Guides: droidctl guide debug|proxy|ios|commands (commands: every option's help).
 
 The first command starts a background daemon (idle-exit 30m): `droidctl daemon stop`
 stops it, DROIDCTL_NO_DAEMON=1 never starts one.
@@ -1199,10 +1202,11 @@ def render_cheat(rows):
         console.print(f"[bold cyan]{r['command']}[/bold cyan][dim]{alias}[/dim] {usage}")
         if r["help"]:
             console.print(f"    [dim]{escape(r['help'])}[/dim]")
+    console.print("[dim]guides: droidctl guide debug|proxy|ios|commands[/dim]")
 
 
 # --------------------------------------------------------------------------
-# agent skill and the generated docs (AGENTS.md table, SKILL.md)
+# agent skill, guides and the generated docs (AGENTS.md tables, droidctl/guides)
 # --------------------------------------------------------------------------
 SKILL_DEFAULT_DIR = os.path.expanduser("~/.claude/skills")
 # options every device command takes; the docs state them once instead of per row
@@ -1223,10 +1227,12 @@ def _doc_usage(r):
     return " ".join(r["args"] + opts)
 
 
-def _command_table():
-    """The full command surface as a Markdown table, generated from the parser."""
+def _command_table(exclude=frozenset()):
+    """The command surface as a Markdown table, generated from the parser (minus `exclude`)."""
     lines = ["| command | usage | what |", "|---|---|---|"]
     for r in _surface():
+        if r["command"] in exclude:
+            continue
         alias = f" ({'/'.join(r['aliases'])})" if r["aliases"] else ""
         usage = _doc_usage(r).replace("|", "\\|")
         usage = f"`{usage}`" if usage else "–"
@@ -1248,14 +1254,20 @@ def _error_kind_table():
 
 
 def _skill_text():
-    """SKILL.md with the generated bits filled in, so they can never drift."""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SKILL.md")
-    if not os.path.exists(path):
-        raise UserError("SKILL.md is missing from the installed package", "missing-dep")
-    with open(path) as f:
-        body = f.read()
-    return (body.replace("<!-- COMMANDS -->", _command_table())
-                .replace("<!-- ERROR-KINDS -->", _error_kind_list()))
+    """The core skill (droidctl/guides/core.md) with the generated bits filled in."""
+    from droidctl import guidance
+    return guidance.skill_text("core")
+
+
+def cmd_guide(a):
+    """A topic guide: what to run when (no device, no daemon)."""
+    from droidctl import guidance
+    topic = getattr(a, "topic", None) or "core"
+    return {"ok": True, "topic": topic, "text": guidance.topic_text(topic)}
+
+
+def render_guide(p):
+    print(p["text"])
 
 
 def cmd_skill(a):
@@ -1306,6 +1318,14 @@ def build_parser():
 
     sp = sub.add_parser("cheat", parents=[jsonopt], help="every command and its options, on one screen")
     sp.set_defaults(fn=cmd_cheat, render=render_cheat)
+
+    from droidctl.guidance import GUIDE_TOPICS
+    sp = sub.add_parser("guide", parents=[jsonopt],
+                        help="what to run when: the playbook and topic guides "
+                             "(debug: crashes, logs, assertions; proxy; ios; commands: every option)")
+    sp.add_argument("topic", nargs="?", choices=GUIDE_TOPICS, default="core",
+                    help="core (default), debug, proxy, ios, or commands")
+    sp.set_defaults(fn=cmd_guide, render=render_guide)
 
     sp = sub.add_parser("skill", parents=[jsonopt],
                         help="print the agent skill (SKILL.md), or install it for Claude Code")

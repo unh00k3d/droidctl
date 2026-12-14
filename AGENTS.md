@@ -437,6 +437,7 @@ Regenerate with: `python -c 'from droidctl.cli import _command_table; print(_com
 |---|---|---|
 | `version` | – | print the droidctl version |
 | `cheat` | – | every command and its options, on one screen |
+| `guide` | `[{core,debug,proxy,ios,commands}]` | what to run when: the playbook and topic guides (debug: crashes, logs, assertions; proxy; ios; commands: every option) |
 | `skill` | `<{print,install}> --dir DIR --force` | print the agent skill (SKILL.md), or install it for Claude Code |
 | `devices` | – | list attached devices and whether droidctl is set up |
 | `setup` | `--ios --team ID --anisette URL --reinstall --backend {a11y,uiautomation} --keep-a11y` | install the agent APK and append its accessibility service (keeps the others); on an iPhone: a guided setup (Trust, Developer Mode, an Apple sign-in) that signs, installs and starts the runner |

@@ -119,7 +119,7 @@ Everything else is automatic:
 
 `droidctl doctor` checks it all, and `droidctl teardown` removes the runner.
 
-Agents using droidctl on an iPhone: the "iPhone" section of `AGENTS.md` (also in `droidctl skill print`).
+Agents using droidctl on an iPhone: the "iPhone" section of `AGENTS.md` (also `droidctl guide ios`).
 
 pipx puts `droidctl` on your PATH in an isolated env and pulls everything it needs:
 `adbutils` (which also brings an `adb` binary, used only to start an adb server when none

@@ -40,5 +40,5 @@ fixtures:
 dist: apk
 	rm -rf dist
 	$(PYTHON) -m build --outdir dist .
-	$(PYTHON) -c "import zipfile,glob,sys; n=zipfile.ZipFile(glob.glob('dist/*.whl')[0]).namelist(); sys.exit(0 if {'droidctl/assets/droidctl-agent.apk','droidctl/assets/droidctl-runner.zip','droidctl/SKILL.md'} <= set(n) else 'APK, runner or SKILL.md missing from the wheel')"
+	$(PYTHON) -c "import zipfile,glob,sys; n=zipfile.ZipFile(glob.glob('dist/*.whl')[0]).namelist(); sys.exit(0 if {'droidctl/assets/droidctl-agent.apk','droidctl/assets/droidctl-runner.zip','droidctl/guides/core.md'} <= set(n) else 'APK, runner or guides missing from the wheel')"
 	@ls -l dist

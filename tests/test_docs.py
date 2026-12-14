@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from droidctl import cli, core
+from droidctl import cli, core, guidance as G
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -52,7 +52,7 @@ def test_locator_folding_only_hides_what_the_docs_explain():
             assert o in cli._doc_usage(tap)
 
 
-# --- SKILL.md --------------------------------------------------------------
+# --- the core skill (droidctl/guides/core.md) ------------------------------
 def test_skill_has_frontmatter_with_a_description():
     text = cli._skill_text()
     m = re.match(r"---\nname: droidctl\ndescription: (.+?)\n---\n", text, re.S)
@@ -65,7 +65,11 @@ def test_skill_has_no_unfilled_placeholders_and_lists_every_error_kind():
     for kind in core.ERROR_KINDS:
         if kind != "error":
             assert f"`{kind}`" in text, f"the skill does not mention error kind {kind}"
-    assert cli._command_table() in text
+    assert cli._command_table(exclude=G.CORE_TABLE_HIDE) in text
+
+
+def test_the_commands_guide_has_the_full_table():
+    assert cli._command_table() in G.topic_text("commands")
 
 
 def test_skill_install_and_refuse_to_overwrite(tmp_path):
