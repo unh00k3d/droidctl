@@ -356,7 +356,7 @@ def _on(a):
     setup, pre, profiles = _install_keeping_state(sess, install=not getattr(a, "no_auto_setup", False),
                                                   timeout=a.timeout)
     stored = (_device_record(profiles) or _local_record(sess.serial, _ours(profiles))) \
-        if _ours_in_effect(pre, profiles) or _ours(profiles) is None else None
+        if _ours_in_effect(pre, profiles) else None
     previous = stored or _status_record(pre or {"state": "off"}, profiles)
     previous = {k: v for k, v in previous.items() if k != "source"}
     dev.update_device_state(sess.serial, proxy_restore=previous)
@@ -399,7 +399,10 @@ def _off(a):
     ours = _ours(profiles)
     # the phone's record first (it survives a recreated container), else this host's copy
     rec = _device_record(profiles) or _local_record(sess.serial, ours)
-    if rec is None and ours is None:
+    if ours is None:
+        # nothing of droidctl's on the phone: a record left in state.json (an `on` whose `add`
+        # failed) is stale, and putting it back would override the user's current selection
+        dev.pop_device_field(sess.serial, "proxy_restore")
         return {"ok": True, "changed": False, "state": st.get("state"), "profile": st.get("profile"),
                 "text": "droidctl's proxy was not on; nothing changed"}
     active_ours = st.get("state") in ACTIVE and str(st.get("profile", "")).lower() == PROFILE.lower()
@@ -474,8 +477,8 @@ def teardown_restore(serial, timeout=20.0):
         st, profiles = _read_state(sess)
         if st is None:
             return {"status": "no-answer"}
-        if _ours(profiles) is None and _device_record(profiles) is None \
-                and _local_record(serial, None) is None:
+        if _ours(profiles) is None:
+            dev.pop_device_field(serial, "proxy_restore")     # stale if present: see _off
             return {"status": "nothing"}
         out = _off(a)
         res = {"status": "restored", "restored": out.get("restored"), "state": out.get("state"),

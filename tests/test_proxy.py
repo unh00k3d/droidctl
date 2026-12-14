@@ -333,6 +333,26 @@ def test_on_records_the_users_newer_selection_not_a_stale_one(phone, capsys):
     assert app.selected_id == "u-2" and app.active_id is None
 
 
+def test_a_local_record_without_droidctl_pt_is_stale_and_ignored(phone, capsys):
+    """state.json kept a record but droidctl-pt is not on the phone (an `on` whose `add` failed):
+    nothing of droidctl's to undo, so off/teardown change nothing and `on` records the present."""
+    _, app = phone
+    app.selected_id, app.active_id = "u-2", None
+    stale = {"state": "connected", "profile_id": "u-1", "profile": "Work"}
+    dev.update_device_state(SERIAL, proxy_restore=stale)
+    before = app.snapshot()
+    r = run(capsys, "proxy", "off")
+    assert r["changed"] is False and app.snapshot() == before
+    assert "proxy_restore" not in dev.device_state(SERIAL)
+    dev.update_device_state(SERIAL, proxy_restore=stale)
+    assert proxy.teardown_restore(SERIAL)["status"] == "nothing" and app.snapshot() == before
+    dev.update_device_state(SERIAL, proxy_restore=stale)
+    r = run(capsys, "proxy", "on", "--app", "com.android.chrome")
+    assert r["previous"] == {"state": "off", "profile": "Home"}
+    run(capsys, "proxy", "off")
+    assert app.snapshot() == before
+
+
 def test_off_without_on_changes_nothing(phone, capsys):
     adb, app = phone
     before = app.snapshot()
