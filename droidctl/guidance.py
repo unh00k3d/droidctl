@@ -199,3 +199,30 @@ def skill_text(name):
     # a JSON string is a valid YAML double-quoted scalar: the descriptions contain ": "
     return (f"---\nname: {t['skill']}\ndescription: {json.dumps(t['description'], ensure_ascii=False)}\n"
             f"---\n\n{topic_text(name)}")
+
+
+_BLOCK = re.compile(r"(<!-- BEGIN guide:(\w+) -->\n).*?(<!-- END guide:\2 -->)", re.S)
+
+
+def _agents_block(name):
+    """A block's generated text. Guide bodies lose their `Assumes the droidctl skill's rules` line and
+    their H1 (AGENTS.md has its own headings); the headings below are pushed one level down."""
+    if name == "playbook":
+        return playbook_table(PLAYBOOK)
+    out, fenced = [], False
+    for line in topic_text(name).splitlines():
+        if line.startswith("```"):
+            fenced = not fenced
+        elif not fenced:
+            if line.startswith("Assumes the `droidctl` skill's rules") or line.startswith("# "):
+                continue
+            if line.startswith("##"):
+                line = "#" + line
+        out.append(line)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip("\n")
+
+
+def render_agents_md(text):
+    """AGENTS.md with each `<!-- BEGIN guide:NAME -->` .. `<!-- END guide:NAME -->` block regenerated
+    from the guides (names: playbook, debug, proxy, ios)."""
+    return _BLOCK.sub(lambda m: m.group(1) + _agents_block(m.group(2)) + "\n" + m.group(3), text)

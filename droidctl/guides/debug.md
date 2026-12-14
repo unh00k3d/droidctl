@@ -8,6 +8,16 @@ package (iOS: its bundle id).
 
 <!-- PLAYBOOK:debug -->
 
+## `wait`: block until the screen is ready
+
+```bash
+droidctl wait --text "Saved" --timeout 5          # --id, --desc, --gone, --activity, --toast, --window
+droidctl wait --role progress --gone --timeout 20 # a bare loading spinner (no text/id) is over
+droidctl watch --max 20 --timeout 10              # pushed events: clicks, toasts, windows, IME
+```
+
+Waits block on the phone and return the moment the condition holds (no polling).
+
 ## `crashes` (Android): crash and ANR reports
 
 - Reads the phone's dropbox: app crashes, ANRs and native crashes. Entries outlive logcat (a
@@ -20,6 +30,10 @@ package (iOS: its bundle id).
   crash its signal (`summary`) and `abort` message.
 - An ANR gives only its subject line (`summary`): its body needs `--full`, which adds every
   header and the whole body (and the whole stack of a crash).
+- Each record also has `process`, `pid` (null for ANRs), `foreground` (was the app in front) and
+  `time` phone-local with its offset; `stack` is capped. `--since` counts on the phone's clock.
+  An app that vanished after a tap: `crashes --pkg <app> --since 2m` says whether it crashed and
+  why. The format is verified on Android 9.
 - Not on iOS (`unsupported`): read `logs --pkg BUNDLE_ID --level E` there.
 
 ## `logs`: the app's logcat
@@ -48,7 +62,8 @@ package (iOS: its bundle id).
   5 s (`--max N` events, default 20; `--events TYPES` to choose; `--all` adds content and
   scroll churn). `wait --toast [TEXT]` blocks until a toast (containing TEXT) appears.
 - Both see only events after they start. A toast from the action you just ran is in that
-  result's `toast`, or in the next result's `between_calls`; a later `wait --toast` misses it.
+  result's `toast`, or in the next result's `between_calls` (daemon mode only: with `DROIDCTL_NO_DAEMON=1` or
+  `python -m droidctl` there is none); a later `wait --toast` misses it.
 - iOS: `watch` works; `wait --toast` and `wait --activity` are `unsupported` (no toasts, no
   activities: use `wait --text` or `--window`).
 
@@ -58,12 +73,19 @@ package (iOS: its bundle id).
   `--disabled`, `--focused`, `--selected`, `--empty`/`--filled`, `--value TEXT` (exactly: an
   input's text, a slider's value or a state description), or `--gone`. It fails with
   `assertion-failed` after `--timeout` (2 s; 0 = check once). The element must resolve
-  uniquely, as for a tap.
+  uniquely, as for a tap (`ambiguous` lists the candidates; add `--role`). It never acts and
+  doesn't save the screen. On failure `data.expected`/`data.actual` say what differed and
+  `data.reason` is `missing`, `present`, `offscreen`, `state` or `no-such-state`. A password
+  field's value can't be read: check `--filled`. Use it in `run` flows to stop on the first
+  unexpected state; several matches of a `--gone` check mean it is still there.
 
 ```bash
 droidctl expect --role switch --text "Wi-Fi" --checked --json
 droidctl expect --text "Quantity" --value "3" --json
 droidctl expect --text "Loading" --gone --timeout 10 --json
+droidctl expect 7 --disabled --json                              # also --enabled, --unchecked
+droidctl expect --id email --value "a@b.c" --json                # an input's text; --empty / --filled
+droidctl expect --role seekbar --value 50 --json                 # a slider's current value
 ```
 
 ## `current`, `where`, `shot`: where you are, and evidence

@@ -13,6 +13,26 @@ Assumes the `droidctl` skill's rules (`droidctl guide core` prints them).
 - Errors: `proxy` (`data.reason`: `no-receiver` = not installed, `rejected`, `consent`,
   `connect-failed`), `timeout` while connecting (`data.status`).
 
+## Details
+
+- `proxy setup` installs the bundled proxy-app (`com.proxyapp.mobile`) by itself; `on` does it
+  when needed, but only when it is missing or older (never the same version again: reinstalling
+  kills a running VPN; an upgrade that stops the owner's running profile connects it again).
+  `--no-auto-setup` makes `on` fail with `not-installed` instead.
+- `on` uses mode `only` (just `--app` is routed) and blocks QUIC so apps fall back to TCP, through
+  droidctl's own profile `droidctl-pt`. `--to socks5://127.0.0.1:1080` takes a SOCKS proxy;
+  `--dns direct` (default) keeps DNS off the proxy, `auto`/`proxy` send it through.
+- The owner's own selection and state are recorded once (a second `on` keeps the first record) and
+  `off` puts exactly that back. The record lives on the phone, in `droidctl-pt`'s tag
+  (`droidctl-restore:v1:<id>:<connected|off>`, a chip on that card), so it survives a new host or
+  a recreated container; `~/.droidctl/state.json` keeps a copy. If the owner switched to their own
+  profile meanwhile, `off` leaves it. A profile of theirs that was selected but off is
+  re-selected by connecting and disconnecting it (`off` says so in a `warning`).
+- No VPN permission yet: `on` taps OK on the system's "Connection request" dialog itself (only that).
+- `status.state` is `off`, `connecting`, `connected` or `error`; `log` entries are
+  `{time, proto, app, target, dst, status, up, down, error?}` (`app` is "Unknown app" before
+  Android 10).
+
 ## A capture, step by step
 
 ```bash

@@ -154,3 +154,10 @@ def test_every_error_kind_the_code_raises_is_registered():
                  "Developer Mode is disabled", "encountered an error (x)"):
         raised.add(runner.classify_output(text)[0])
     assert raised - set(ERROR_KINDS) == set()
+
+
+def test_agents_md_guide_blocks_are_current():
+    text = _read("AGENTS.md")
+    for name in ("playbook", "debug", "proxy", "ios"):
+        assert f"<!-- BEGIN guide:{name} -->" in text
+    assert G.render_agents_md(text) == text, "run: .venv/bin/python scripts/gen_docs.py"

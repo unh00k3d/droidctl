@@ -4,6 +4,9 @@ One CLI over an Android phone's or an iPhone's accessibility tree. This skill ho
 the everyday commands; `droidctl guide commands` prints every command with each option's help
 (`droidctl cheat --json` has the same as data).
 
+Needs the `droidctl` CLI and a phone over adb, or an iPhone over USB (on Linux: usbmuxd + go-ios,
+which `droidctl setup` offers to get).
+
 ## The rules
 
 1. **Add `--json` to every command.** Output becomes one JSON value on stdout.

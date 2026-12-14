@@ -41,6 +41,35 @@ and starts droidctl's runner; keep the phone unlocked.
 - Xcode can't reach the iPhone while droidctl reads its log (≤60 s after the last command):
   `droidctl daemon stop` releases it.
 
+## More iOS details
+
+- `droidctl devices` lists an iPhone by its hardware UDID (`00008101-…`, `backend ios`); pass it as
+  `-d UDID`. `doctor -d UDID` checks Xcode (or go-ios), Developer Mode, the team, the runner and
+  the profile's expiry.
+- A button's title is its label (`button "Login"`); `--text` matches it. Pop-ups are `-- dialog`
+  regions: UIKit alerts, an app's own floating cards, and system prompts over the app.
+- A free Apple team's profile lasts 7 days; droidctl renews it before it runs out (a few seconds,
+  no prompt). `signing` / `not-trusted` / `profile-expired` errors carry the fix in `hint`. A free
+  Apple ID works; 2FA only if Apple asks (on a Mac already signed in to it, usually none).
+- `tap` that standard controls refuse is touched **once**, at a point checked to show that element
+  (`occluded` when something else is there). A real screen change takes about 1–2 s per action on
+  network-backed apps; `snapshot` takes 70–350 ms.
+- `type` falls back to setting the value when keystrokes fail; the keyboard stays up. Passwords:
+  the value is never printed, and `verified` compares the length only. `press enter` types a newline.
+- `launch BUNDLE_ID` (e.g. `com.apple.Preferences`), `stop-app`, `apps`, `install` (`.app`/`.ipa`),
+  `open-url`, `shot` (with `--marks`), `mark`, `logs`. Also `unsupported` on iOS: `install --grant`.
+- The app shows its login again after a while: the app's own session expired, not droidctl.
+- A command you didn't expect to change the screen did, or the screen is not what you left: the
+  user may be using the phone. `snapshot` before acting.
+- **Without Xcode**, setup also: starts droidctl's own go-ios tunnel agent (userspace, no root);
+  mounts the developer disk image (the first time Apple personalizes it: internet needed;
+  `DROIDCTL_IOS_DDI` = a copy of a Mac's `iOS_DDI` folder); downloads a pinned go-ios (MIT,
+  checksum-verified, into `~/.droidctl/bin`; `DROIDCTL_GO_IOS` points at your own); the only root
+  step is installing `usbmuxd` on Linux, with the user's own sudo, showing the commands first.
+  Sign-in on Linux needs an anisette server: `--anisette URL` / `DROIDCTL_ANISETTE`; it never
+  sees the Apple ID or password. On `-80045` setup tries the other public server. droidctl creates
+  its own development certificate when no usable one exists and never revokes one by itself.
+
 ## Setup and signing
 
 - **Without Xcode** (Linux, or `DROIDCTL_IOS_BACKEND=goios`): one command, `droidctl setup --ios`,

@@ -159,120 +159,229 @@ Digits after a locator are text: `type --id otp1 123456`.
 **Swipes** drag 0.4 of the box up/down and 0.7 left/right: pages and swipe-to-dismiss rows need
 more than half the width, because accessibility gestures don't register as flings.
 
+## When the result looks wrong
+
+<!-- BEGIN guide:playbook -->
+| when you see | run |
+|---|---|
+| an action's result shows the home screen, or the app you drove is gone | Android: `crashes --pkg PKG --since 5m`; empty → `logs --pkg PKG --level E` |
+| `launch` failed with `timeout` | Android: `crashes --pkg PKG --since 2m`, then `logs --pkg PKG --level E`; only after that retry with `launch PKG --stop` |
+| an "isn't responding" dialog, or the app froze | Android: `crashes --pkg PKG --kind anr --full`, then `logs --pkg PKG --level W` |
+| `handled:true` / "unchanged, but the app received the click", and you expected something | don't tap again; `logs --pkg PKG --level W` for what the app did |
+| a warning says the click was performed but nothing happened | Android: check the screen, then `tap … --method gesture` once |
+| not where you thought (`not-found` naming another screen) | `current`, then `back` or `launch PKG` |
+| something loads after the action (a spinner, a "still loading" warning) | `wait --role progress --gone` or `wait --text X --timeout 20` (seconds) |
+| you need pass/fail on a state | `expect --text X --checked` (or `expect --text X --value V`, `expect --text X --gone`) |
+| several controls with one label (`ambiguous`) | a spatial locator (`tap --text X --right-of Y`), or `where REF` to see where it is |
+| the target scrolled away (`offscreen`) | `tap --text X --scroll` or `scroll-to --text X` |
+| a blank screen, or `no tree for app window` | Android: `diagnose` |
+| `not-installed`, `connection` or `no-device` | `doctor` (give its `next_steps` to the user) |
+| `dispatched: maybe` or `unconfirmed` | `snapshot`, then repeat only if it visibly didn't happen |
+| you'll need logs per step later | `mark "step"` before each step; afterwards `logs --marks` |
+| what happened while you weren't looking | the next result's `between_calls`; `watch --timeout 5` for what comes next |
+| you need an app's traffic | Android: `proxy on --app PKG`, `mark "step"` per step, `proxy log --failed`, always `proxy off` |
+| you need a package name | `apps --filter TEXT` (package names on Android, bundle ids and display names on iOS) |
+<!-- END guide:playbook -->
+
 ## iPhone (iOS 17+)
 
-The same commands drive an iPhone over USB: from a Mac with Xcode, or without Xcode (Linux, or a Mac
-without it) through usbmuxd and go-ios. Everything above applies;
-this section is what differs.
+<!-- BEGIN guide:ios -->
+The same commands, with `-d UDID` (the hardware UDID `droidctl devices` shows). `droidctl setup
+-d UDID` is a guided checklist (Trust, Developer Mode, an Apple sign-in) that signs, installs
+and starts droidctl's runner; keep the phone unlocked.
 
-**Setup and targeting**
-- `droidctl devices` lists an iPhone by its hardware UDID (`00008101-…`, `backend ios`); pass it
-  as `-d UDID`. `droidctl setup -d UDID` is a guided checklist: Trust this computer, Developer
-  Mode, an **Apple sign-in**, then it signs, installs and starts droidctl's runner (an XCUITest).
-  Keep the phone **unlocked**. It says what to do on the phone, waits, and carries on by itself.
-- **The Apple sign-in is the user's, in a terminal.** The first `setup` asks for their Apple ID and
-  its password (a free Apple ID works; 2FA only if Apple asks; on a Mac already signed in to that
-  Apple ID, usually none). droidctl keeps Apple's token in the keychain, never the password, and
-  from then on gets and renews the signing profile itself. An agent can't type the password:
-  when `setup` (with `--json`, or over MCP) fails with `signing` and `data.reason` `no-login`, ask
-  the user to run `droidctl setup --ios` (or `droidctl login`) in their terminal.
-- A free Apple team's profile lasts 7 days; droidctl renews it by itself before it runs out (a
-  few seconds, no prompt). If Apple stops accepting the saved sign-in, commands fail with
-  `signing` and the hint `droidctl login`: ask the user to run it. `signing` / `not-trusted` /
-  `profile-expired` errors carry the fix in `hint`.
-- **Without Xcode** (Linux, or `DROIDCTL_IOS_BACKEND=goios` on a Mac): setup checks usbmuxd (on
-  Linux it offers to install the `usbmuxd` package with the user's own sudo, showing the commands
-  first; the only root step, and the user's), offers to download a pinned go-ios
-  (MIT, checksum-verified, `~/.droidctl/bin`; `DROIDCTL_GO_IOS` points at your own), starts
-  droidctl's own go-ios tunnel agent (userspace, no root), mounts the developer disk image (the
-  first time Apple personalizes it: internet needed; `DROIDCTL_IOS_DDI` = a copy of a Mac's
-  `iOS_DDI` folder) and installs the runner itself. Apple's sign-in on Linux needs an anisette
-  server: setup offers SideStore's public one (Enter) or takes the user's own (`--anisette URL`,
-  `DROIDCTL_ANISETTE`); it never sees the Apple ID or password. Apple refusing a server's data
-  is `signing` with `data.reason` `anisette-rejected` (-80045): setup then tries the other public server. droidctl creates its own
-  development certificate when no usable one exists and never revokes one (`signing`,
-  `data.reason` `cert-limit` lists them). iOS 17.4.1 or later. On `not-trusted` setup opens
-  Settings at its main screen there (go-ios can't open a page): relay the hint's Settings path.
-- `doctor -d UDID` checks Xcode (or go-ios), Developer Mode, the team, the runner and the profile's expiry.
+### How iOS differs
 
-**Reading the screen**
-- Sizes and coordinates are in **points** (the header says e.g. `390x844`), not pixels: `--point`,
-  `gesture --path`, `where` and `--bounds` all use points. A `shot` image is pixels; to turn an image
-  position into points, scale by header width / image width (`shot` prints the image size).
-- A button's title is its label (`button "Login"`); `--text` matches it. Apps often name icon
-  buttons after their image (`button "arrowBack"`, `"searchNewIcon"`, `"info20"`): those labels
-  are real, use them as shown.
-- Pop-ups are `-- dialog` regions: UIKit alerts, an app's own floating cards, and system prompts
-  (location, notifications, microphone) over the app. Tap the button you want by its text
-  (`tap --text "Allow Once"`). Permission prompts are the user's decision: ask them unless told.
-- **Some apps draw pop-ups that accessibility can't see.** The snapshot then says `unchanged` (or
-  shows the old screen) although something appeared. If an action's result doesn't match what
-  should have happened (a login that "did nothing"), take a `shot` and look. To dismiss such a
-  pop-up, `tap --point X,Y` on its button, converting the image position to points as above.
+- **Points, not pixels:** the header's size (`390x844`), `--point`, `gesture --path` and boxes are
+  in points. A `shot` image is pixels: scale by header width / image width.
+- Icon buttons are often labelled with their image name (`button "arrowBack"`): use it as shown.
+  Pop-ups, including system permission prompts, are `-- dialog`: tap a button by its text.
+  Permission choices are the user's: ask unless told.
+- **Some app pop-ups are invisible to accessibility**: the result says `unchanged` although
+  something appeared. When a result doesn't match what should have happened, `shot` and look;
+  dismiss such a pop-up with `tap --point X,Y` (in points).
+- Actions wait for what they started, in one command: a spinner they brought up (≤8 s), a splash,
+  a push sliding in, a screen appearing ≤1.2 s after the tap (`loading_ms`). "still loading"
+  warning: `wait --role progress --gone --timeout 20`. Expect ~1–2 s per screen change.
+- `tap`: the element's accessibility action, else **one** checked touch (`via: "touch"`);
+  `handled: true` means the app got it: don't tap again.
+- `type` types real keystrokes (deleting the old value first). A field that submits itself (a
+  6-digit code box) closes as the last key goes in: `ok`, `verified: false`, a warning "the field
+  left the screen": the keys were taken, **don't type again**. `hide-keyboard` presses Return/Done;
+  a number pad has neither (`unsupported`): tap a label or another field.
+- `back` taps the screen's own back button; iOS has no system Back, so without one, or with a
+  dialog open, it is `unsupported` (the hint lists the dialog's buttons). `home` shows the Home
+  screen, where app icons are buttons (`tap --text "App Name"`).
+- `launch BUNDLE_ID`, `apps` (`--filter` matches bundle ids and display names), `install .app/.ipa`,
+  `open-url`, `shot`, `logs`, `mark` and `watch` work.
+  Unsupported: `crashes`, `press` keys other than enter, `wait --toast`, `wait --activity`,
+  `launch --clear`, `recents`, `notifications`, `quick-settings`, `expand`/`collapse`/`dismiss`.
+- `logs` reads the phone's log stream: without the daemon, the 2 s after the call; with it, the
+  lines since the daemon connected (`note` says which). `--pkg BUNDLE_ID` keeps the app's process;
+  `crash` is always empty on iOS, so read the app's lines (`--level E`) instead.
+- `no-device` after the cable moved: retry in a few seconds; the first command after a reconnect
+  can take ~45 s. `launch`/`apps` timing out on "devicectl": the Mac's CoreDeviceService is stuck;
+  open the app from its Home-screen icon and tell the user (restarting it is their call).
+- Xcode can't reach the iPhone while droidctl reads its log (≤60 s after the last command):
+  `droidctl daemon stop` releases it.
 
-**Acting**
-- `tap` runs the element's accessibility action; standard controls refuse it, so droidctl then
-  touches it **once**, at a point it has checked shows that element (`via: "touch"`; `occluded`
-  when something else is there). `handled: true` means the app got it: don't tap again.
-- Every action waits for what it started, in the same command: a spinner it brought up (up to 8 s),
-  a splash (3 s), a push still sliding in, or a screen that appears up to 1.2 s after the tap.
-  `loading_ms` in the result says how long. A `warning` "still loading after 8 s" means a slow
-  server: `wait --role progress --gone --timeout 20`, then carry on. A real screen change takes
-  about 1–2 s per action on network-backed apps; `snapshot` takes 70–350 ms.
-- `back` taps the screen's own back button (the navigation bar's, or an app's `arrowBack`-style
-  button). iOS has no system Back: on a screen without one, or with a dialog open, `back` fails
-  with `unsupported` (the hint lists the dialog's buttons; tap one).
-- `home` goes to the Home screen; app icons there are buttons (`tap --text "App Name"`).
+### More iOS details
 
-**Typing**
-- `type` types real keystrokes into the field (first deleting what it held), so the app's own
-  input handling and formatters run; it falls back to setting the value. The keyboard stays up.
-- Passwords: the value is never printed; `verified` compares the length only.
-- **A field that submits itself** (a 6-digit PIN/OTP/password box) closes as the last key goes in.
-  The result is then `ok` with `verified: false` and a `warning` "the field left the screen once
-  the keys were in": the keys were taken. **Don't type again**; read the new screen in `text`.
-- `hide-keyboard` presses the keyboard's Return/Done key. A number pad has neither: it fails with
-  `unsupported`; tap a label or another field to end editing. `press enter` types a newline.
-
-**Apps, logs, screenshots**
+- `droidctl devices` lists an iPhone by its hardware UDID (`00008101-…`, `backend ios`); pass it as
+  `-d UDID`. `doctor -d UDID` checks Xcode (or go-ios), Developer Mode, the team, the runner and
+  the profile's expiry.
+- A button's title is its label (`button "Login"`); `--text` matches it. Pop-ups are `-- dialog`
+  regions: UIKit alerts, an app's own floating cards, and system prompts over the app.
+- A free Apple team's profile lasts 7 days; droidctl renews it before it runs out (a few seconds,
+  no prompt). `signing` / `not-trusted` / `profile-expired` errors carry the fix in `hint`. A free
+  Apple ID works; 2FA only if Apple asks (on a Mac already signed in to it, usually none).
+- `tap` that standard controls refuse is touched **once**, at a point checked to show that element
+  (`occluded` when something else is there). A real screen change takes about 1–2 s per action on
+  network-backed apps; `snapshot` takes 70–350 ms.
+- `type` falls back to setting the value when keystrokes fail; the keyboard stays up. Passwords:
+  the value is never printed, and `verified` compares the length only. `press enter` types a newline.
 - `launch BUNDLE_ID` (e.g. `com.apple.Preferences`), `stop-app`, `apps`, `install` (`.app`/`.ipa`),
-  `open-url`, `shot` (with `--marks`), `mark` and `logs` work. An iPhone's log is a live stream: the
-  daemon keeps the lines from while droidctl is in use; without the daemon `logs` listens for 2 s.
-- **Xcode can't connect to the iPhone while droidctl reads its log** (up to 60 s after the last
-  droidctl command); `droidctl daemon stop` releases it at once.
-- `unsupported` on iOS: `press` keys other than enter, `--toast`, `--activity`, `launch --clear`,
-  `install --grant`, `recents`, `notifications`, `quick-settings`, `expand`/`collapse`/`dismiss`.
-
-**When things go wrong**
-- `no-device` right after the cable moved: the phone dropped off USB. Retry in a few seconds
-  (`droidctl devices`). The first command after a reconnect can take ~45 s while the runner restarts.
-- `launch`/`apps`/`install` failing with `timeout` "devicectl … did not finish": Apple's
-  CoreDeviceService on the Mac is stuck (check: it sits near 100% CPU). Taps, typing and snapshots
-  still work, so open the app from the Home screen instead (`home`, then `tap --text "App Name"`),
-  and tell the user; restarting that service is their call.
+  `open-url`, `shot` (with `--marks`), `mark`, `logs`. Also `unsupported` on iOS: `install --grant`.
 - The app shows its login again after a while: the app's own session expired, not droidctl.
 - A command you didn't expect to change the screen did, or the screen is not what you left: the
-  user may be using the phone. Check with `snapshot` before acting.
+  user may be using the phone. `snapshot` before acting.
+- **Without Xcode**, setup also: starts droidctl's own go-ios tunnel agent (userspace, no root);
+  mounts the developer disk image (the first time Apple personalizes it: internet needed;
+  `DROIDCTL_IOS_DDI` = a copy of a Mac's `iOS_DDI` folder); downloads a pinned go-ios (MIT,
+  checksum-verified, into `~/.droidctl/bin`; `DROIDCTL_GO_IOS` points at your own); the only root
+  step is installing `usbmuxd` on Linux, with the user's own sudo, showing the commands first.
+  Sign-in on Linux needs an anisette server: `--anisette URL` / `DROIDCTL_ANISETTE`; it never
+  sees the Apple ID or password. On `-80045` setup tries the other public server. droidctl creates
+  its own development certificate when no usable one exists and never revokes one by itself.
+
+### Setup and signing
+
+- **Without Xcode** (Linux, or `DROIDCTL_IOS_BACKEND=goios`): one command, `droidctl setup --ios`,
+  run by the user in their terminal. It offers to install usbmuxd (with the user's sudo), offers to
+  download a pinned go-ios, and on Linux asks which anisette server Apple's sign-in uses (Enter =
+  SideStore's public one; or `--anisette URL`). iOS 17.4.1 or later. On `not-trusted` setup opens Settings
+  at its main screen (not the Trust page itself): tell the user the path from the hint.
+- `signing` with `data.reason`:
+  - `anisette-rejected` (Apple's -80045, before the password is checked): Apple refuses that
+    anisette server's data; setup already tried the other public one. Suggest another server
+    (`--anisette URL`); don't let the user retry the same one over and over.
+  - `cert-limit`: the Apple team has as many development certificates as Apple allows (each
+    Mac, Linux host and sideloading tool takes one). droidctl never revokes one by itself: show
+    the user `data.certificates` and let them choose. A free team's Xcode has no Revoke button;
+    revoking breaks apps signed with that certificate (AltStore's, Xcode's).
+- **Signing is automatic after one sign-in, which only the user can do:** the first `setup` asks
+  for their Apple ID and password in a terminal (droidctl keeps Apple's token, never the
+  password) and then renews the 7-day profile by itself. If a command fails with `signing` and
+  the hint says `droidctl login` (or `data.reason` is `no-login`), ask the user to run
+  `droidctl setup --ios` or `droidctl login` in their terminal; you can't type the password.
+<!-- END guide:ios -->
 
 ## Wait and observe
 
+<!-- BEGIN guide:debug -->
+Read the result first: its `warning`, `toast`, `between_calls` and an error's `hint` often
+name the next command. Commands are `droidctl` subcommands (add `--json`); `PKG` is the app's
+package (iOS: its bundle id).
+
+| when you see | run |
+|---|---|
+| an action's result shows the home screen, or the app you drove is gone | Android: `crashes --pkg PKG --since 5m`; empty → `logs --pkg PKG --level E` |
+| `launch` failed with `timeout` | Android: `crashes --pkg PKG --since 2m`, then `logs --pkg PKG --level E`; only after that retry with `launch PKG --stop` |
+| an "isn't responding" dialog, or the app froze | Android: `crashes --pkg PKG --kind anr --full`, then `logs --pkg PKG --level W` |
+| `handled:true` / "unchanged, but the app received the click", and you expected something | don't tap again; `logs --pkg PKG --level W` for what the app did |
+| you need pass/fail on a state | `expect --text X --checked` (or `expect --text X --value V`, `expect --text X --gone`) |
+| you'll need logs per step later | `mark "step"` before each step; afterwards `logs --marks` |
+| what happened while you weren't looking | the next result's `between_calls`; `watch --timeout 5` for what comes next |
+
+### `wait`: block until the screen is ready
+
 ```bash
-droidctl wait --text "Saved" --timeout 5         # --id, --desc, --gone, --activity, --toast, --window
+droidctl wait --text "Saved" --timeout 5          # --id, --desc, --gone, --activity, --toast, --window
 droidctl wait --role progress --gone --timeout 20 # a bare loading spinner (no text/id) is over
-droidctl watch --max 20 --timeout 10             # pushed events: clicks, toasts, windows, IME
-droidctl logs --max 50 --pkg com.example --level W
-droidctl crashes --pkg com.example --since 10m   # its crashes, ANRs, native crashes (the dropbox)
+droidctl watch --max 20 --timeout 10              # pushed events: clicks, toasts, windows, IME
 ```
 
 Waits block on the phone and return the moment the condition holds (no polling).
 
-`crashes` reads the phone's dropbox, which outlives `logcat -c` and the crashed process. Each
-record has `time` (phone-local, with its offset), `kind` (`crash`, `anr` or `native`), `package`,
-`process`, `pid` (null for ANRs), `foreground`, `summary` (the exception line, the signal, or
-the ANR's reason) and a capped `stack`; `--full` adds every header and the whole body.
-`--since` takes `10m`/`2h`/`1d` (counted on the phone's clock) or a phone-local time. An app that
-vanished after a tap: `crashes --pkg <app> --since 2m` says whether it crashed and why.
-Android only (iOS: `unsupported`); the format is verified on Android 9.
+### `crashes` (Android): crash and ANR reports
+
+- Reads the phone's dropbox: app crashes, ANRs and native crashes. Entries outlive logcat (a
+  cleared or rotated log) and the crashed process, and each names its app.
+- `--pkg PKG` (the package, or its process with any `:suffix`); `--since 5m` (a duration: `90s`,
+  `10m`, `2h`, `1d`, or a phone-local time `"YYYY-MM-DD HH:MM[:SS]"`); `--kind crash|anr|native`
+  (repeatable); `--max N` (the newest 20).
+- Each entry has `time`, `kind`, `package` and `summary`. Crashes and native crashes add the
+  first 12 lines of their `stack`; a crash also its `Caused by:` lines (`causes`), a native
+  crash its signal (`summary`) and `abort` message.
+- An ANR gives only its subject line (`summary`): its body needs `--full`, which adds every
+  header and the whole body (and the whole stack of a crash).
+- Each record also has `process`, `pid` (null for ANRs), `foreground` (was the app in front) and
+  `time` phone-local with its offset; `stack` is capped. `--since` counts on the phone's clock.
+  An app that vanished after a tap: `crashes --pkg <app> --since 2m` says whether it crashed and
+  why. The format is verified on Android 9.
+- Not on iOS (`unsupported`): read `logs --pkg BUNDLE_ID --level E` there.
+
+### `logs`: the app's logcat
+
+- `logs` alone: the last 100 lines (`--max N`). `--level E` (or `W`): that level and above.
+  `--tag TAG` (repeatable): only those tags. `--marks`: only `droidctl mark` lines.
+- `--pkg PKG`: only that app's process (by its pid), plus its crashes from the crash buffer
+  (`FATAL EXCEPTION` and the stack) in `crash`; those survive the process. If the app is not
+  running (it may have crashed), you get the lines that mention the package, plus `crash`.
+- `--pkg` keeps the app's own lines, so `mark` lines (droidctl writes them, not the app) don't
+  show there: read `logs --marks` separately and line the two up by time.
+- iOS: the phone's log stream, without the daemon only the 2 s after the call (with it, the
+  lines since it connected; `note` says which). `--pkg` keeps the app's process; `crash` is
+  always empty there.
+
+### `mark`: cut a run into steps
+
+- `mark "step 3: login"` writes one line with tag `droidctl-mark` to logcat (iOS: the phone's
+  log); like every `--json` result, it carries `t_start`/`t_end` on the host clock. Mark before
+  each step you may need to look at later, then read `logs --marks` (and `logs --pkg PKG`, or
+  a proxy history) by time.
+
+### `watch` and `wait --toast`: pushed events
+
+- `watch --timeout 5` collects pushed events (clicks, toasts, windows, the keyboard) for up to
+  5 s (`--max N` events, default 20; `--events TYPES` to choose; `--all` adds content and
+  scroll churn). `wait --toast [TEXT]` blocks until a toast (containing TEXT) appears.
+- Both see only events after they start. A toast from the action you just ran is in that
+  result's `toast`, or in the next result's `between_calls` (daemon mode only: with `DROIDCTL_NO_DAEMON=1` or
+  `python -m droidctl` there is none); a later `wait --toast` misses it.
+- iOS: `watch` works; `wait --toast` and `wait --activity` are `unsupported` (no toasts, no
+  activities: use `wait --text` or `--window`).
+
+### `expect`: pass/fail on element state
+
+- `expect` takes a ref or a locator and a state: `--checked`/`--unchecked`, `--enabled`/
+  `--disabled`, `--focused`, `--selected`, `--empty`/`--filled`, `--value TEXT` (exactly: an
+  input's text, a slider's value or a state description), or `--gone`. It fails with
+  `assertion-failed` after `--timeout` (2 s; 0 = check once). The element must resolve
+  uniquely, as for a tap (`ambiguous` lists the candidates; add `--role`). It never acts and
+  doesn't save the screen. On failure `data.expected`/`data.actual` say what differed and
+  `data.reason` is `missing`, `present`, `offscreen`, `state` or `no-such-state`. A password
+  field's value can't be read: check `--filled`. Use it in `run` flows to stop on the first
+  unexpected state; several matches of a `--gone` check mean it is still there.
+
+```bash
+droidctl expect --role switch --text "Wi-Fi" --checked --json
+droidctl expect --text "Quantity" --value "3" --json
+droidctl expect --text "Loading" --gone --timeout 10 --json
+droidctl expect 7 --disabled --json                              # also --enabled, --unchecked
+droidctl expect --id email --value "a@b.c" --json                # an input's text; --empty / --filled
+droidctl expect --role seekbar --value 50 --json                 # a slider's current value
+```
+
+### `current`, `where`, `shot`: where you are, and evidence
+
+- `current`: the foreground app and activity, whether the keyboard is shown, and the windows.
+  Use it when a result names a screen you didn't expect.
+- `where REF`: an element's box, region and neighbours from the last snapshot (which of two
+  same-labelled buttons is which).
+- `shot` saves a screenshot (`--marks` draws ref-numbered boxes; `--crop REF` one element) as
+  evidence for a bug report, or to see a pop-up the accessibility tree doesn't show.
+<!-- END guide:debug -->
 
 ## Check: `expect`
 
@@ -305,38 +414,51 @@ droidctl stop-app com.example | apps --filter bank | install app.apk | open-url 
 
 ## Proxy one app's traffic: `proxy`
 
+<!-- BEGIN guide:proxy -->
+- `droidctl proxy on --app PKG [--to URL] [--dns auto|proxy|direct] --json` routes only that app
+  through the bundled per-app VPN proxy-app to the proxy (default `$DROIDCTL_PROXY_URL`, else
+  `http://phone:pt@127.0.0.1:8080`; user and password letters and digits only; the password
+  shows as `***`). It installs proxy-app when needed, accepts the system's VPN consent dialog
+  itself, and returns once `state` is `connected`. `--dns direct` (default) keeps DNS off the proxy.
+- `droidctl proxy off --json` disconnects and **puts the phone owner's own proxy-app profile and
+  state back** (reconnecting it if it was on). Always run it when done; their profiles are never
+  edited. `proxy status` / `proxy log [--limit N] [--failed]` pass proxy-app's JSON through.
+- Errors: `proxy` (`data.reason`: `no-receiver` = not installed, `rejected`, `consent`,
+  `connect-failed`), `timeout` while connecting (`data.status`).
+
+### Details
+
+- `proxy setup` installs the bundled proxy-app (`com.proxyapp.mobile`) by itself; `on` does it
+  when needed, but only when it is missing or older (never the same version again: reinstalling
+  kills a running VPN; an upgrade that stops the owner's running profile connects it again).
+  `--no-auto-setup` makes `on` fail with `not-installed` instead.
+- `on` uses mode `only` (just `--app` is routed) and blocks QUIC so apps fall back to TCP, through
+  droidctl's own profile `droidctl-pt`. `--to socks5://127.0.0.1:1080` takes a SOCKS proxy;
+  `--dns direct` (default) keeps DNS off the proxy, `auto`/`proxy` send it through.
+- The owner's own selection and state are recorded once (a second `on` keeps the first record) and
+  `off` puts exactly that back. The record lives on the phone, in `droidctl-pt`'s tag
+  (`droidctl-restore:v1:<id>:<connected|off>`, a chip on that card), so it survives a new host or
+  a recreated container; `~/.droidctl/state.json` keeps a copy. If the owner switched to their own
+  profile meanwhile, `off` leaves it. A profile of theirs that was selected but off is
+  re-selected by connecting and disconnecting it (`off` says so in a `warning`).
+- No VPN permission yet: `on` taps OK on the system's "Connection request" dialog itself (only that).
+- `status.state` is `off`, `connecting`, `connected` or `error`; `log` entries are
+  `{time, proto, app, target, dst, status, up, down, error?}` (`app` is "Unknown app" before
+  Android 10).
+
+### A capture, step by step
+
 ```bash
-droidctl proxy on --app com.android.chrome       # Chrome only -> $DROIDCTL_PROXY_URL (default http://phone:pt@127.0.0.1:8080)
-droidctl proxy on --app com.example --to socks5://127.0.0.1:1080 --dns proxy
-droidctl proxy status | proxy log --limit 20 --failed
-droidctl proxy off                               # disconnect, put the user's own proxy-app state back
-droidctl proxy setup                             # install the bundled proxy-app (on does it when needed)
+droidctl proxy on --app com.example.app --json   # only this app goes through the proxy
+droidctl mark "step 1: login" --json             # before each step: logcat gets a marker, the result t_start/t_end
+droidctl tap --text "Log in" --json              # each result's t_start/t_end line up with the proxy history
+droidctl proxy log --failed --json               # the connections that failed
+droidctl proxy off --json                        # always, also after an error: restores the owner's setup
 ```
 
-- droidctl bundles **proxy-app** (`com.proxyapp.mobile`), a per-app VPN, and drives it over
-  `am broadcast`. `setup` installs it only when it is missing or older (never the same version
-  again: reinstalling kills a running VPN); an upgrade that stops the user's running profile
-  connects it again.
-- `on` routes **only `--app`** to the proxy (mode `only`, QUIC blocked so apps fall back to TCP)
-  through droidctl's own profile `droidctl-pt`, connects and waits for `connected`. `--dns
-  direct` (the default) keeps DNS off the proxy; `auto`/`proxy` send it through. The proxy's user
-  and password must be letters and digits. Results show the URL with the password as `***`.
-- **The phone's owner may use proxy-app for their own work.** `on` records which of their
-  profiles was selected and whether it was connected (once; a second `on` keeps the first
-  record), and `off` puts exactly that back: it reconnects their profile if it was on. The
-  record is kept on the phone, in `droidctl-pt`'s tag (`droidctl-restore:v1:<id>:<connected|off>`,
-  shown as a chip on that card), so it survives a new host or a recreated container;
-  `~/.droidctl/state.json` keeps a copy as the fallback. Their
-  profiles are never edited. If they switched to their own profile meanwhile, `off` leaves it.
-  proxy-app has no select-only command, so a profile of theirs that was selected but off is
-  re-selected by connecting and disconnecting it (`off` says so in a `warning`).
-- No VPN permission yet: `on` taps OK on the system's "Connection request" dialog itself (only
-  that dialog), then waits for `connected`.
-- `status` and `log` pass proxy-app's JSON through (`status.state`: `off`, `connecting`,
-  `connected`, `error`; log entries `{time, proto, app, target, dst, status, up, down, error?}`;
-  `app` is "Unknown app" before Android 10). Errors: `proxy` (`data.reason` `no-receiver`,
-  `rejected`, `consent`, `connect-failed`), `timeout` (`data.status`), `not-installed` (with
-  `--no-auto-setup`).
+Nothing in `proxy log`? Check `proxy status` (`state` should be `connected`) and that `--app`
+names the app's package (`apps --filter TEXT`).
+<!-- END guide:proxy -->
 
 ## Prefer `run` for multi-step tasks
 
