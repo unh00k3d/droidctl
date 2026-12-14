@@ -388,6 +388,21 @@ def test_a_device_side_wait_does_not_hold_the_shared_connection(phones):
     assert out["error"]["kind"] == "timeout"
 
 
+def test_a_moved_forward_reconnects_waits_and_cache_checks(phones):
+    """2026-12-14, SM-N950F: an e2e run re-made the adb forward while the daemon held the
+    old port. Its main connection still answered, but a wait's (and the cache's gen
+    check's) new connection was refused: `launch` failed `connection` once."""
+    env, a, _ = phones
+    js(dc(env, "snapshot", "-d", "AAA", "--json"))
+    a.move_port()
+    out = js(dc(env, "wait", "-d", "AAA", "--text", "nope", "--timeout", "0.5", "--json"))
+    assert out["error"]["kind"] == "timeout", out          # the wait ran, on the new port
+    a.move_port()
+    assert js(dc(env, "snapshot", "-d", "AAA", "--json"))["ok"]   # the cached screen's gen check
+    st = js(dc(env, "daemon", "status", "--json"))
+    assert next(d for d in st["devices"] if d["serial"] == "AAA")["port"] == a.port
+
+
 def test_python_client_sdk_and_subscription(phones):
     env, a, _ = phones
     js(dc(env, "version", "--json"))

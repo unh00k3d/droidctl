@@ -352,6 +352,15 @@ class Session:
                     c.close()
         self.client = None
 
+    def _reopen(self):
+        """A new connection to our port was refused: the adb forward moved (setup, teardown or
+        another droidctl re-forwarded it), so every new connection would fail although the
+        established main one may still answer. Reconnect the whole session, after any call in
+        flight on the main connection (self.lock)."""
+        with self.open_lock, self.lock:
+            log.info("device %s: tcp:%s refused a new connection; reconnecting", self.serial, self.port)
+            self.open()
+
     # -- calls ------------------------------------------------------------
     def _raw(self, method, params, timeout):
         from droidctl.core import UserError
@@ -386,16 +395,20 @@ class Session:
         from droidctl.core import UserError
         with self.side_lock:
             for attempt in (0, 1):
-                if self.side_client is None:
-                    self.side_client = dev.open_client(self.serial, self.port, timeout=timeout)
+                fresh = self.side_client is None
                 try:
+                    if fresh:
+                        self.side_client = dev.open_client(self.serial, self.port, timeout=timeout)
                     return self.side_client.call(method, params or {}, timeout=timeout)
                 except UserError as e:
                     with contextlib.suppress(Exception):
-                        self.side_client.close()
+                        if self.side_client is not None:
+                            self.side_client.close()
                     self.side_client = None
                     if e.kind != "connection" or attempt:
                         raise
+                    if fresh and str(e).startswith("nothing listening"):
+                        self._reopen()          # the forward moved: our port is gone
 
     def call(self, method, params=None, timeout=10.0):
         from droidctl import device as dev
@@ -407,8 +420,16 @@ class Session:
         if method in ("wait_for", "wait_idle", "wait_change"):
             # device-side blocking waits get their own connection: they must
             # not hold the main one (and every other caller) for seconds
-            with dev.open_client(self.serial, self.port, timeout=5.0) as c:
-                return c.call(method, params, timeout=timeout)
+            for attempt in (0, 1):
+                try:
+                    with dev.open_client(self.serial, self.port, timeout=5.0) as c:
+                        return c.call(method, params, timeout=timeout)
+                except UserError as e:
+                    # the port moved (setup/teardown re-forwarded it): a wait only reads,
+                    # so reconnect the session and retry once, as _read does
+                    if e.kind != "connection" or attempt or not str(e).startswith("nothing listening"):
+                        raise
+                    self._reopen()
         if method in ("ping", "echo", "gen", "current", "events", "screenshot"):
             return self._read(method, params, timeout)
         # everything else may change the screen

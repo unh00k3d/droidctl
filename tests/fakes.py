@@ -58,6 +58,16 @@ class FakeAgent:
     def close(self):
         self.sock.close()
 
+    def move_port(self):
+        """What a re-made adb forward looks like (setup/teardown, another droidctl): a new
+        port; connections already open stay up, new ones to the old port are refused."""
+        old, self.sock = self.sock, socket.socket()
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(16)
+        self.port = self.sock.getsockname()[1]
+        _serve(self.sock, self._conn)
+        old.close()
+
     def drop_subscribers(self):
         """What an unbind does to the event stream: the connection just closes."""
         with self.lock:
