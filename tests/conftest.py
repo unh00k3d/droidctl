@@ -29,5 +29,7 @@ def _private_droidctl_home(monkeypatch):
     monkeypatch.setenv("DROIDCTL_HOME", d)
     # the iPhone tests fake Xcode's tools; go-ios tests ask for that backend themselves
     monkeypatch.setenv("DROIDCTL_IOS_BACKEND", "xcode")
+    # setup must not write skills into the real ~/.claude; tests/test_skills.py unsets this
+    monkeypatch.setenv("DROIDCTL_NO_SKILLS", "1")
     yield d
     shutil.rmtree(d, ignore_errors=True)

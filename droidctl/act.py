@@ -87,7 +87,12 @@ class Session:
 
     def _setup(self, reinstall=False):
         from droidctl import cli
-        cli.cmd_setup(argparse.Namespace(device=self.serial, reinstall=reinstall, json=True))
+        out = cli.cmd_setup(argparse.Namespace(device=self.serial, reinstall=reinstall, json=True,
+                                               no_skills=False))
+        sk = (out or {}).get("skills") or {}
+        if sk.get("installed") or sk.get("updated"):
+            print("installed droidctl skills into ~/.claude/skills (Claude Code loads them next "
+                  "session; --no-skills to skip)", file=sys.stderr)
 
     @property
     def ios(self):

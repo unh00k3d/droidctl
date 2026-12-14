@@ -385,12 +385,16 @@ droidctl run --json --secret-file ~/.config/app.secrets \
 (`snapshot`, `tap`, `type`, `scroll`, `swipe`, `action`, `key`, `wait`, `launch`, `shot`, `logs`,
 `crashes`, `devices`, `doctor`, `diagnose`; read-only ones are annotated so; `DROIDCTL_MCP_TOOLS=a,b,...`
 trims the list). `droidctl mcp --install claude|codex|cursor|all` adds it to a client's config.
-For shell-capable agents the CLI + `droidctl skill install` is the leaner default.
+For shell-capable agents the CLI plus the Claude Code skills (`droidctl setup` installs them) is the leaner default.
 
 ## Teaching another agent this CLI
 
-`droidctl skill install` writes `~/.claude/skills/droidctl/SKILL.md` (a short version of this
-file with the same generated tables); `droidctl skill print` prints it.
+`droidctl setup` installs four Claude Code skills into `~/.claude/skills/` (`droidctl`, `droidctl-debug`,
+`droidctl-proxy`, `droidctl-ios`) when `~/.claude` exists, and refreshes the ones it wrote on later
+setups (auto-setup too). Each carries a `droidctl-skill` marker; a skill you edited, or one that isn't
+droidctl's, is kept and reported. Skip with `droidctl setup --no-skills` or `DROIDCTL_NO_SKILLS=1`.
+`droidctl skill install [--dir DIR] [--force]` does it on demand, `droidctl skill uninstall` removes
+the ones that are ours, `droidctl skill print` prints the core skill.
 
 ## Error kinds
 
@@ -438,9 +442,9 @@ Regenerate with: `python -c 'from droidctl.cli import _command_table; print(_com
 | `version` | – | print the droidctl version |
 | `cheat` | – | every command and its options, on one screen |
 | `guide` | `[{core,debug,proxy,ios,commands}]` | what to run when: the playbook and topic guides (debug: crashes, logs, assertions; proxy; ios; commands: every option) |
-| `skill` | `<{print,install}> --dir DIR --force` | print the agent skill (SKILL.md), or install it for Claude Code |
+| `skill` | `<{print,install,uninstall}> --dir DIR --force` | print the core agent skill, or install/uninstall droidctl's four Claude Code skills |
 | `devices` | – | list attached devices and whether droidctl is set up |
-| `setup` | `--ios --team ID --anisette URL --reinstall --backend {a11y,uiautomation} --keep-a11y` | install the agent APK and append its accessibility service (keeps the others); on an iPhone: a guided setup (Trust, Developer Mode, an Apple sign-in) that signs, installs and starts the runner |
+| `setup` | `--ios --team ID --anisette URL --no-skills --reinstall --backend {a11y,uiautomation} --keep-a11y` | install the agent APK and append its accessibility service (keeps the others); on an iPhone: a guided setup (Trust, Developer Mode, an Apple sign-in) that signs, installs and starts the runner |
 | `login` | `--apple-id EMAIL --team ID --anisette URL --fresh` | (iPhone) sign in to Apple again (setup asks the first time), so droidctl signs and renews the runner itself; asks for the password, and a 2FA code if Apple wants one, in the terminal |
 | `logout` | – | (iPhone) forget droidctl's Apple sign-in (the keychain entry) |
 | `teardown` | `--keep-apk --backend {a11y,uiautomation,all}` | turn droidctl's proxy off (the user's proxy-app selection back), remove only our service, restore the a11y settings, uninstall the agent (iPhone: stop and uninstall the runner, and list what it does not undo) |

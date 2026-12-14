@@ -72,15 +72,19 @@ def test_the_commands_guide_has_the_full_table():
     assert cli._command_table() in G.topic_text("commands")
 
 
-def test_skill_install_and_refuse_to_overwrite(tmp_path):
+def test_skill_install_installs_four_skills_and_keeps_edits(tmp_path):
     import argparse
-    out = cli.cmd_skill(argparse.Namespace(action="install", dir=str(tmp_path), force=False))
-    dest = tmp_path / "droidctl" / "SKILL.md"
-    assert out["path"] == str(dest) and dest.read_text() == cli._skill_text()
-    with pytest.raises(core.UserError) as e:
-        cli.cmd_skill(argparse.Namespace(action="install", dir=str(tmp_path), force=False))
-    assert e.value.kind == "bad-args"
-    cli.cmd_skill(argparse.Namespace(action="install", dir=str(tmp_path), force=True))
+    names = ["droidctl", "droidctl-debug", "droidctl-proxy", "droidctl-ios"]
+
+    def run(action, force=False):
+        return cli.cmd_skill(argparse.Namespace(action=action, dir=str(tmp_path), force=force))
+    assert run("install")["installed"] == names
+    core = tmp_path / "droidctl" / "SKILL.md"
+    assert "<!-- droidctl-skill v=" in core.read_text()
+    core.write_text(core.read_text() + "mine\n")
+    assert run("install")["kept"] == [{"name": "droidctl", "reason": "edited"}]   # no refusal
+    assert run("install", force=True)["updated"] == ["droidctl"]
+    assert run("uninstall")["removed"] == names
 
 
 # --- the daemon must never be a surprise (PLAN "Making the daemon visible") --

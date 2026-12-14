@@ -167,7 +167,8 @@ Both talk to the same daemon, print the same compact text and use the same error
 | clients without a shell | ✗ | ✓ |
 
 - **Shell-capable coding agents** (Claude Code, Codex): use the CLI and
-  `droidctl skill install` (writes `~/.claude/skills/droidctl/SKILL.md`).
+  the skills `droidctl setup` installs into `~/.claude/skills/` (`--no-skills` to skip;
+  `droidctl skill install` does it on demand).
 - **MCP** for clients without a shell, or when inline screenshots matter:
   `droidctl mcp --install claude|codex|cursor|all` (it keeps your other servers and backs up
   the config file; `--dry-run` shows the change).

@@ -1,0 +1,146 @@
+import argparse
+import os
+
+import pytest
+
+from droidctl import cli, guidance, skills
+
+NAMES = ["droidctl", "droidctl-debug", "droidctl-proxy", "droidctl-ios"]
+
+
+@pytest.fixture(autouse=True)
+def _skills_on(monkeypatch, tmp_path):
+    monkeypatch.delenv("DROIDCTL_NO_SKILLS", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+
+
+def p(root, name):
+    return os.path.join(str(root), name, "SKILL.md")
+
+
+def test_fresh_install_writes_four_marked_skills(tmp_path):
+    out = skills.install(str(tmp_path))
+    assert out["installed"] == NAMES
+    for n in NAMES:
+        t = open(p(tmp_path, n)).read()
+        assert t.startswith("---\nname: ") and "<!-- droidctl-skill v=" in t
+        assert skills.status(p(tmp_path, n)) == "current"
+
+
+def test_second_install_is_a_no_op(tmp_path):
+    skills.install(str(tmp_path))
+    out = skills.install(str(tmp_path))
+    assert out["current"] == NAMES and out["installed"] == out["updated"] == []
+
+
+def test_stale_skill_is_refreshed(tmp_path):
+    skills.install(str(tmp_path))
+    old = guidance.skill_text("debug").replace("droidctl", "droidctl", 1) + "old line\n"
+    open(p(tmp_path, "droidctl-debug"), "w").write(skills.marked(old))
+    assert skills.status(p(tmp_path, "droidctl-debug")) == "stale"
+    out = skills.install(str(tmp_path))
+    assert out["updated"] == ["droidctl-debug"]
+    assert skills.status(p(tmp_path, "droidctl-debug")) == "current"
+
+
+def test_install_keeps_an_edited_skill(tmp_path):
+    skills.install(str(tmp_path))
+    f = p(tmp_path, "droidctl")
+    open(f, "a").write("my note\n")
+    before = open(f).read()
+    out = skills.install(str(tmp_path))
+    assert out["kept"] == [{"name": "droidctl", "reason": "edited"}]
+    assert open(f).read() == before
+
+
+def test_install_keeps_a_markerless_skill(tmp_path):
+    f = p(tmp_path, "droidctl")
+    os.makedirs(os.path.dirname(f))
+    open(f, "w").write(cli._skill_text())
+    out = skills.install(str(tmp_path))
+    assert out["kept"] == [{"name": "droidctl", "reason": "foreign"}]
+    assert out["installed"] == NAMES[1:]
+
+
+def test_force_overwrites_edited_and_foreign(tmp_path):
+    skills.install(str(tmp_path))
+    open(p(tmp_path, "droidctl"), "a").write("x\n")
+    open(p(tmp_path, "droidctl-ios"), "w").write("mine")
+    out = skills.install(str(tmp_path), force=True)
+    assert out["updated"] == ["droidctl", "droidctl-ios"] and out["kept"] == []
+    assert skills.status(p(tmp_path, "droidctl")) == "current"
+
+
+def test_uninstall_removes_only_ours(tmp_path):
+    skills.install(str(tmp_path))
+    open(p(tmp_path, "droidctl-ios"), "w").write("mine")
+    open(os.path.join(str(tmp_path), "droidctl-proxy", "extra.txt"), "w").write("x")
+    out = skills.uninstall(str(tmp_path))
+    assert out["removed"] == ["droidctl", "droidctl-debug"]
+    assert out["kept"] == ["droidctl-proxy", "droidctl-ios"]
+    assert os.path.exists(p(tmp_path, "droidctl-ios"))
+
+
+def test_install_default_skips_without_dot_claude(tmp_path):
+    assert skills.install_default() is None
+    assert not (tmp_path / "home" / ".claude").exists()
+
+
+def test_install_default_installs_with_dot_claude(tmp_path):
+    (tmp_path / "home" / ".claude").mkdir(parents=True)
+    out = skills.install_default()
+    assert out["installed"] == NAMES
+    assert os.path.exists(tmp_path / "home" / ".claude" / "skills" / "droidctl" / "SKILL.md")
+
+
+def test_install_default_respects_the_opt_out(tmp_path, monkeypatch):
+    (tmp_path / "home" / ".claude").mkdir(parents=True)
+    monkeypatch.setenv("DROIDCTL_NO_SKILLS", "1")
+    assert skills.install_default() is None
+
+
+def _fake_device(monkeypatch):
+    monkeypatch.setattr(cli, "_setup_device", lambda a: {"ok": True, "serial": "S"})
+    monkeypatch.setattr(cli, "_ios_setup_wanted", lambda a: False)
+    monkeypatch.setattr(cli, "_ask_for_iphone", lambda a: False)
+
+
+def test_setup_survives_a_skill_write_error(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    (home / ".claude").mkdir(parents=True)
+    (home / ".claude" / "skills").write_text("a file, not a directory")
+    _fake_device(monkeypatch)
+    out = cli.cmd_setup(argparse.Namespace(device=None, json=True))
+    assert out["ok"] and "could not write skills" in out["skills"]["warning"]
+
+
+def test_setup_no_skills_flag(monkeypatch):
+    _fake_device(monkeypatch)
+    monkeypatch.setattr(skills, "install_default", lambda: pytest.fail("called"))
+    out = cli.cmd_setup(argparse.Namespace(device=None, json=True, no_skills=True))
+    assert "skills" not in out
+
+
+def test_setup_attaches_skills(tmp_path, monkeypatch):
+    (tmp_path / "home" / ".claude").mkdir(parents=True)
+    _fake_device(monkeypatch)
+    out = cli.cmd_setup(argparse.Namespace(device=None, json=True))
+    assert out["skills"]["installed"] == NAMES
+
+
+def test_auto_setup_installs_and_notes_on_stderr(tmp_path, monkeypatch, capsys):
+    from droidctl import act
+    (tmp_path / "home" / ".claude").mkdir(parents=True)
+    _fake_device(monkeypatch)
+    s = act.Session.__new__(act.Session)
+    s.serial = "S"
+    s._setup()
+    err = capsys.readouterr().err
+    assert "installed droidctl skills into ~/.claude/skills" in err
+    s._setup()
+    assert capsys.readouterr().err == ""
+
+
+def test_doctor_skills_check_is_info_only(tmp_path):
+    res = cli.doctor_verdict({"ok": True, "checks": [{"name": "skills", "ok": None, "detail": "x"}]})
+    assert res["verdict"] == "ready"

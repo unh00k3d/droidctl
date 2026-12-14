@@ -158,6 +158,16 @@ def _ask_for_iphone(a):
 
 
 def cmd_setup(a):
+    """Skills first (host-only, so a device failure doesn't skip them), then the device."""
+    from droidctl import skills as _skills
+    sk = None if getattr(a, "no_skills", False) else _skills.install_default()
+    out = _setup_device(a)
+    if sk is not None and isinstance(out, dict):
+        out["skills"] = sk
+    return out
+
+
+def _setup_device(a):
     if _ios_setup_wanted(a) or _ask_for_iphone(a):
         return cmd_setup_ios(a)
     if not os.path.exists(dev.APK_PATH):
@@ -262,7 +272,28 @@ def _setup_ua(serial, d, keep_a11y=False):
     return out
 
 
+def _render_skills(p):
+    sk = p.get("skills")
+    if not sk:
+        return
+    if sk.get("warning"):
+        console.print(f"  [yellow]{sk['warning']}[/yellow]")
+        return
+    if sk.get("installed") or sk.get("updated"):
+        console.print("  installed droidctl skills into ~/.claude/skills (Claude Code loads them next "
+                      "session; --no-skills to skip)", highlight=False)
+    for k in sk.get("kept", []):
+        path = os.path.join(sk["root"], k["name"], "SKILL.md")
+        console.print(f"  kept your {k['reason']} {path}; droidctl skill install --force updates it",
+                      highlight=False, markup=False)
+
+
 def render_setup(p):
+    _render_setup_body(p)
+    _render_skills(p)
+
+
+def _render_setup_body(p):
     if p.get("team") is not None and "udid" in p:     # the iPhone checklist already printed its steps
         console.print(f"[green]ready[/green] {p.get('model') or p['udid']} (iOS {p.get('ios')}), team {p['team']}",
                       highlight=False)
@@ -490,6 +521,13 @@ def _doctor(a):
                       f"  devices {len(st.get('devices') or [])}"
                       f"  cache {hits}/{hits + misses} ({rate})")
     check("daemon", daemon_check)
+
+    def skills_check():
+        from droidctl import skills as _skills
+        root = os.path.expanduser(_skills.DEFAULT_ROOT)
+        per = [f"{n} {_skills.status(os.path.join(root, n, 'SKILL.md'), n)}" for n in _skills.names()]
+        return None, ", ".join(per)
+    check("skills", skills_check)
 
     if _ios_target(a):
         from droidctl.ios import manage
@@ -1271,26 +1309,32 @@ def render_guide(p):
 
 
 def cmd_skill(a):
-    """Print or install the agent skill (docs that ship with the binary)."""
-    text = _skill_text()
+    """Print the core skill, or install/uninstall droidctl's four Claude Code skills."""
+    from droidctl import skills as _skills
     if a.action == "print":
-        return {"ok": True, "text": text}
-    root = os.path.expanduser(a.dir or SKILL_DEFAULT_DIR)
-    dest = os.path.join(root, "droidctl", "SKILL.md")
-    if os.path.exists(dest) and not a.force:
-        raise UserError(f"{dest} already exists; pass --force to overwrite", "bad-args")
-    os.makedirs(os.path.dirname(dest), exist_ok=True)
-    with open(dest, "w") as f:
-        f.write(text)
-    return {"ok": True, "path": dest, "chars": len(text)}
+        return {"ok": True, "text": _skill_text()}
+    root = a.dir or _skills.DEFAULT_ROOT
+    if a.action == "uninstall":
+        return dict(_skills.uninstall(root), ok=True, root=os.path.expanduser(root))
+    return dict(_skills.install(root, force=a.force), ok=True)
 
 
 def render_skill(p):
     if "text" in p:
         print(p["text"])
         return
-    console.print(f"[green]installed[/green] skill → {p['path']}")
-    console.print("[dim]agents that read this directory pick it up next session[/dim]")
+    if "removed" in p:
+        console.print(f"removed {', '.join(p['removed']) or 'nothing'} from {p['root']}")
+        for n in p["kept"]:
+            console.print(f"  kept {n} (not ours, or it holds other files)")
+        return
+    for key in ("installed", "updated", "current"):
+        if p[key]:
+            console.print(f"[green]{key}[/green] {', '.join(p[key])}")
+    for k in p["kept"]:
+        console.print(f"kept your {k['reason']} {os.path.join(p['root'], k['name'], 'SKILL.md')}; "
+                      "droidctl skill install --force updates it", highlight=False, markup=False)
+    console.print("[dim]Claude Code loads them next session[/dim]")
 
 
 # --------------------------------------------------------------------------
@@ -1328,10 +1372,10 @@ def build_parser():
     sp.set_defaults(fn=cmd_guide, render=render_guide)
 
     sp = sub.add_parser("skill", parents=[jsonopt],
-                        help="print the agent skill (SKILL.md), or install it for Claude Code")
-    sp.add_argument("action", choices=("print", "install"))
+                        help="print the core agent skill, or install/uninstall droidctl's four Claude Code skills")
+    sp.add_argument("action", choices=("print", "install", "uninstall"))
     sp.add_argument("--dir", metavar="DIR", help=f"skills directory (default {SKILL_DEFAULT_DIR})")
-    sp.add_argument("--force", action="store_true", help="overwrite an existing SKILL.md")
+    sp.add_argument("--force", action="store_true", help="overwrite skills you edited, or that are not droidctl's")
     sp.set_defaults(fn=cmd_skill, render=render_skill)
 
     sp = sub.add_parser("devices", parents=[jsonopt], help="list attached devices and whether droidctl is set up")
@@ -1346,6 +1390,8 @@ def build_parser():
     sp.add_argument("--anisette", metavar="URL",
                     help="(iPhone, Linux) the anisette-v3 server for Apple's sign-in (default: asked; the public "
                          "https://new.ani.sidestore.io, or your own)")
+    sp.add_argument("--no-skills", action="store_true",
+                    help="don't install or refresh droidctl's Claude Code skills; also DROIDCTL_NO_SKILLS=1")
     sp.add_argument("--reinstall", action="store_true", help="install even if the same version is present")
     sp.add_argument("--backend", choices=dev.BACKENDS,
                     help="a11y: the accessibility service (default); uiautomation: run the agent over adb with "
