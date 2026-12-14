@@ -29,8 +29,8 @@ package (iOS: its bundle id).
 - `--pkg PKG`: only that app's process (by its pid), plus its crashes from the crash buffer
   (`FATAL EXCEPTION` and the stack) in `crash`; those survive the process. If the app is not
   running (it may have crashed), you get the lines that mention the package, plus `crash`.
-- `mark` lines never show in `--pkg` output (droidctl writes them, not the app): read
-  `logs --marks` separately and line the two up by time.
+- `--pkg` keeps the app's own lines, so `mark` lines (droidctl writes them, not the app) don't
+  show there: read `logs --marks` separately and line the two up by time.
 - iOS: the phone's log stream, without the daemon only the 2 s after the call (with it, the
   lines since it connected; `note` says which). `--pkg` keeps the app's process; `crash` is
   always empty there.

@@ -25,9 +25,11 @@ import time
 from droidctl import __version__
 
 # Commands that must run in the calling process: they manage the daemon itself
-# or own the process's stdio for their whole life; `guide` only reads the
-# package's text and must not start a daemon.
-LOCAL = {"daemon", "serve", "mcp", "login", "logout", "guide"}
+# or own the process's stdio for their whole life.
+LOCAL = {"daemon", "serve", "mcp", "login", "logout"}
+# The CLI runs these in-process (they only read the package's text, so they never start a
+# daemon); a daemon still answers them for its other clients (MCP), unlike LOCAL ones.
+NO_DAEMON = {"guide"}
 
 RESTART = -32010          # the daemon's reply to a client from another build
 
@@ -407,7 +409,7 @@ def main(argv=None):
     no_daemon = "--no-daemon" in argv or os.environ.get("DROIDCTL_NO_DAEMON") == "1"
     argv = [t for t in argv if t != "--no-daemon"]
     cmd = _command(argv)
-    if no_daemon or cmd is None or cmd in LOCAL or (cmd == "setup" and _ios_setup_here(argv)):
+    if no_daemon or cmd is None or cmd in LOCAL or cmd in NO_DAEMON or (cmd == "setup" and _ios_setup_here(argv)):
         return _inprocess(argv)
     want_json = "--json" in argv
     stdin = sys.stdin.read() if _wants_stdin(argv) else None

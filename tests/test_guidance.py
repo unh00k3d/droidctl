@@ -118,9 +118,16 @@ def test_guide_command():
         cli.build_parser().parse_args(["guide", "nope"])
 
 
-def test_guide_runs_without_the_daemon():
+def test_guide_runs_without_the_daemon(monkeypatch, capsys):
+    """The CLI prints a guide in-process (no daemon started); a daemon still answers it for
+    MCP's Client.run, which has no passthrough handling for LOCAL commands."""
     from droidctl import client
-    assert "guide" in client.LOCAL
+    assert "guide" in client.NO_DAEMON and "guide" not in client.LOCAL
+    monkeypatch.delenv("DROIDCTL_NO_DAEMON", raising=False)
+    monkeypatch.setattr(client, "ensure_daemon", lambda *a, **k: pytest.fail("started a daemon"))
+    monkeypatch.setattr(client, "_Conn", lambda *a, **k: pytest.fail("connected to a daemon"))
+    client.main(["guide", "debug"])
+    assert "crashes --pkg" in capsys.readouterr().out
 
 
 def test_skill_print_is_the_core_skill():
