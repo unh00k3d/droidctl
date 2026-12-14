@@ -165,7 +165,7 @@ more than half the width, because accessibility gestures don't register as fling
 | when you see | run |
 |---|---|
 | an action's result shows the home screen, or the app you drove is gone | Android: `crashes --pkg PKG --since 5m`; empty → `logs --pkg PKG --level E` |
-| `launch` failed with `timeout` | Android: `crashes --pkg PKG --since 2m`, then `logs --pkg PKG --level E`; only after that retry with `launch PKG --stop` |
+| `launch` failed with `timeout` | Android: `crashes --pkg PKG --since 5m`, then `logs --pkg PKG --level E`; only after that retry with `launch PKG --stop` |
 | an "isn't responding" dialog, or the app froze | Android: `crashes --pkg PKG --kind anr --full`, then `logs --pkg PKG --level W` |
 | `handled:true` / "unchanged, but the app received the click", and you expected something | don't tap again; `logs --pkg PKG --level W` for what the app did |
 | a warning says the click was performed but nothing happened | Android: check the screen, then `tap … --method gesture` once |
@@ -174,7 +174,7 @@ more than half the width, because accessibility gestures don't register as fling
 | you need pass/fail on a state | `expect --text X --checked` (or `expect --text X --value V`, `expect --text X --gone`) |
 | several controls with one label (`ambiguous`) | a spatial locator (`tap --text X --right-of Y`), or `where REF` to see where it is |
 | the target scrolled away (`offscreen`) | `tap --text X --scroll` or `scroll-to --text X` |
-| a blank screen, or `no tree for app window` | Android: `diagnose` |
+| a blank screen, or `no tree for app window` | Android: `diagnose`; after an action, crash? `crashes --pkg PKG --since 5m` first |
 | `not-installed`, `connection` or `no-device` | `doctor` (give its `next_steps` to the user) |
 | `dispatched: maybe` or `unconfirmed` | `snapshot`, then repeat only if it visibly didn't happen |
 | you'll need logs per step later | `mark "step"` before each step; afterwards `logs --marks` |
@@ -187,8 +187,8 @@ more than half the width, because accessibility gestures don't register as fling
 
 <!-- BEGIN guide:ios -->
 The same commands, with `-d UDID` (the hardware UDID `droidctl devices` shows, e.g. `00008101-…`,
-`backend ios`). `droidctl setup
--d UDID` is a guided checklist (Trust, Developer Mode, an Apple sign-in) that signs, installs
+`backend ios`).
+`droidctl setup -d UDID` is a guided checklist (Trust, Developer Mode, an Apple sign-in) that signs, installs
 and starts droidctl's runner; keep the phone unlocked.
 
 ### How iOS differs
@@ -302,7 +302,7 @@ Waits block on the phone and return the moment the condition holds (no polling).
   header and the whole body (and the whole stack of a crash).
 - Each record also has `process`, `pid` (null for ANRs), `foreground` (was the app in front) and
   `time` phone-local with its offset; `stack` is capped. `--since` counts on the phone's clock.
-  An app that vanished after a tap: `crashes --pkg <app> --since 2m` says whether it crashed and
+  An app that vanished after a tap: `crashes --pkg <app> --since 5m` says whether it crashed and
   why. The format is verified on Android 9.
 - Not on iOS (`unsupported`): read `logs --pkg BUNDLE_ID --level E` there.
 

@@ -32,7 +32,7 @@ Waits block on the phone and return the moment the condition holds (no polling).
   header and the whole body (and the whole stack of a crash).
 - Each record also has `process`, `pid` (null for ANRs), `foreground` (was the app in front) and
   `time` phone-local with its offset; `stack` is capped. `--since` counts on the phone's clock.
-  An app that vanished after a tap: `crashes --pkg <app> --since 2m` says whether it crashed and
+  An app that vanished after a tap: `crashes --pkg <app> --since 5m` says whether it crashed and
   why. The format is verified on Android 9.
 - Not on iOS (`unsupported`): read `logs --pkg BUNDLE_ID --level E` there.
 

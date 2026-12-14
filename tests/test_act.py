@@ -1256,7 +1256,7 @@ def test_launch_timeout_hint_names_crashes(home, monkeypatch):
     with pytest.raises(UserError) as e:
         act.cmd_launch(la)
     assert e.value.kind == "timeout"
-    assert "droidctl crashes --pkg com.example.app --since 2m" in e.value.hint
+    assert "droidctl crashes --pkg com.example.app --since 5m" in e.value.hint
 
 
 def test_handled_without_change_points_at_logs(home, monkeypatch):
@@ -1312,6 +1312,55 @@ def test_landing_on_the_crash_dialog_suggests_crashes(home, monkeypatch):
     assert out["screen"]["pkg"] == "com.android.systemui"
     assert f"droidctl crashes --pkg {APP_PKG}" in out["warning"]
     assert not any(" ".join(c).startswith(RESOLVE) for c in s.shell_calls)
+
+
+def test_android_package_without_the_crash_dialog_gets_no_hint(home, monkeypatch):
+    """A share sheet / "Open with" is drawn by package `android` too, but has no android:id/aerr_*
+    views. A real tree (Settings) with that package treated as a crash surface: no hint."""
+    s = session(monkeypatch, tree("cart_inc-a"), shell=_launcher_shell("com.sec.android.app.launcher"))
+    settings = _fx("real-settings-main")
+    assert "aerr_" not in json.dumps(settings)
+    monkeypatch.setattr(act, "CRASH_SURFACES", frozenset({"com.android.settings"}))
+    s._client.act_replies = [{"performed": True, "clicked_event": True, "tree": settings}]
+    out = act.cmd_tap(args(target=str(plus_ref())))
+    assert out["screen"]["pkg"] == "com.android.settings"
+    assert "crashes" not in (out.get("warning") or "")
+
+
+def test_crash_dialog_that_is_drawn_late_still_gets_the_hint(home, monkeypatch):
+    """Live (SM-N950F): right after the Crash tap the app's window is an application window with
+    no root and systemui is on top; the `android` dialog window (aerr_*) is drawn ~1 s later."""
+    s = session(monkeypatch, tree("cart_inc-a"), shell=_launcher_shell("com.sec.android.app.launcher"))
+    dialog = _fx("real-testapp-crash-dialog")
+    early = dict(dialog, windows=[w for w in dialog["windows"] if w.get("pkg") != "android"]
+                 + [{"id": 1, "type": "application", "layer": 0, "bounds": [0, 0, 1080, 2220]}])
+    s._client.act_replies = [{"performed": True, "clicked_event": True, "tree": early}]
+    s._client.current = early                     # the first read: still no dialog
+    reads = []
+    real_tree = s.tree
+    s.tree = lambda *x, **kw: (reads.append(1), setattr(s._client, "current", dialog) if len(reads) > 1 else None,
+                               real_tree(*x, **kw))[2]
+    monkeypatch.setattr(act, "CRASH_DIALOG_WAIT_S", 1.0)
+    out = act.cmd_tap(args(target=str(plus_ref())))
+    assert f"droidctl crashes --pkg {APP_PKG}" in out["warning"]
+
+
+def test_crash_dialog_detection_reads_the_raw_windows():
+    assert act._has_crash_dialog(_fx("real-testapp-crash-dialog"))
+    assert not act._has_crash_dialog(_fx("real-settings-main"))
+
+
+def test_scroll_pre_carries_the_package(home, monkeypatch):
+    """The crash hint needs the package the agent was in before the action."""
+    s = session(monkeypatch, tree("cart_inc-a"))
+    seen = []
+    orig = act.finish
+    monkeypatch.setattr(act, "finish", lambda sess, a, m, r, pre, *x, **k: (seen.append(pre), orig(sess, a, m, r, pre, *x, **k))[1])
+    try:
+        act.cmd_scroll(args(ref=None, target=None, direction="down"))
+    except Exception:
+        pass
+    assert all(p.get("pkg") for p in seen)
 
 
 def test_notifications_command_gets_no_crash_hint(home, monkeypatch):

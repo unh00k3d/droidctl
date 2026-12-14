@@ -161,10 +161,22 @@ def cmd_setup(a):
     """Skills first (host-only, so a device failure doesn't skip them), then the device."""
     from droidctl import skills as _skills
     sk = None if getattr(a, "no_skills", False) else _skills.install_default()
-    out = _setup_device(a)
+    try:
+        out = _setup_device(a)
+    except BaseException:
+        if sk is not None:             # skills were written above: say so even though setup failed
+            _print_skills_stderr(sk)
+        raise
     if sk is not None and isinstance(out, dict):
         out["skills"] = sk
     return out
+
+
+def _print_skills_stderr(sk):
+    if sk.get("warning"):
+        print(f"droidctl: {sk['warning']}", file=sys.stderr)
+    if sk.get("installed") or sk.get("updated"):
+        print(SKILLS_LINE, file=sys.stderr)
 
 
 def _setup_device(a):
@@ -278,6 +290,10 @@ def _kept_line(k, path):
     return f"kept {path} (not written by this droidctl); droidctl skill install --force replaces it"
 
 
+SKILLS_LINE = ("installed droidctl skills into ~/.claude/skills (Claude Code loads them next "
+               "session; DROIDCTL_NO_SKILLS=1 to skip; droidctl skill uninstall removes them)")
+
+
 def _render_skills(p):
     sk = p.get("skills")
     if not sk:
@@ -286,8 +302,8 @@ def _render_skills(p):
         console.print(f"  [yellow]{sk['warning']}[/yellow]")
         return
     if sk.get("installed") or sk.get("updated"):
-        console.print("  installed droidctl skills into ~/.claude/skills (Claude Code loads them next "
-                      "session; --no-skills to skip)", highlight=False)
+        console.print("  " + SKILLS_LINE.replace("; DROIDCTL_NO_SKILLS=1 to skip", "; --no-skills to skip"),
+                      highlight=False)
     for k in sk.get("kept", []):
         path = os.path.join(sk["root"], k["name"], "SKILL.md")
         console.print(_kept_line(k, path), highlight=False, markup=False)

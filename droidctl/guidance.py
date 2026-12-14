@@ -18,7 +18,7 @@ PLAYBOOK = [
         "`crashes --pkg PKG --since 5m`; empty → `logs --pkg PKG --level E`",
         "a crash or ANR is in the dropbox even after logcat moved on", "android", "debug", True, True),
     Row("`launch` failed with `timeout`",
-        "`crashes --pkg PKG --since 2m`, then `logs --pkg PKG --level E`; "
+        "`crashes --pkg PKG --since 5m`, then `logs --pkg PKG --level E`; "
         "only after that retry with `launch PKG --stop`",
         "an app that dies on start never shows a window", "android", "debug", True, False),
     Row("an \"isn't responding\" dialog, or the app froze",
@@ -46,7 +46,7 @@ PLAYBOOK = [
         "`tap --text X --scroll` or `scroll-to --text X`",
         "it scrolls the element's own list", "both", "core", True, False),
     Row("a blank screen, or `no tree for app window`",
-        "`diagnose`",
+        "`diagnose`; after an action, crash? `crashes --pkg PKG --since 5m` first",
         "hardened apps hide from accessibility services", "android", "core", True, True),
     Row("`not-installed`, `connection` or `no-device`",
         "`doctor` (give its `next_steps` to the user)",
@@ -172,7 +172,7 @@ def _read_guide(name):
     path = os.path.join(GUIDES_DIR, f"{name}.md")
     if not os.path.exists(path):
         raise UserError(f"guides/{name}.md is missing from the installed package", "missing-dep")
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return f.read()
 
 

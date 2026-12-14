@@ -90,11 +90,7 @@ class Session:
         out = cli.cmd_setup(argparse.Namespace(device=self.serial, reinstall=reinstall, json=True,
                                                no_skills=False))
         sk = (out or {}).get("skills") or {}
-        if sk.get("warning"):
-            print(f"droidctl: {sk['warning']}", file=sys.stderr)
-        if sk.get("installed") or sk.get("updated"):
-            print("installed droidctl skills into ~/.claude/skills (Claude Code loads them next "
-                  "session; --no-skills to skip)", file=sys.stderr)
+        cli._print_skills_stderr(sk)
 
     @property
     def ios(self):
@@ -689,7 +685,7 @@ def _transitional(snap):
 HANDLED_NO_CHANGE = ("unchanged, but the app received the click (click event): it was handled; "
                      "do not tap again. Its effect may not be visible here (logged, background work); "
                      "to see what the app did: droidctl logs --pkg {pkg} --level W")
-CRASH_HINT = ("the app may have crashed: droidctl crashes --pkg {pkg} --since 2m "
+CRASH_HINT = ("the app may have crashed: droidctl crashes --pkg {pkg} --since 5m "
               "(then droidctl logs --pkg {pkg} --level E; more: droidctl guide debug)")
 
 
@@ -697,6 +693,40 @@ CRASH_HINT = ("the app may have crashed: droidctl crashes --pkg {pkg} --since 2m
 NAVIGATION_METHODS = frozenset({"home", "back", "recents", "notifications", "quick-settings", "quick_settings"})
 # Where a crash or ANR dialog is drawn ("app has stopped"); permission dialogs are not in this set.
 CRASH_SURFACES = frozenset({"com.android.systemui", "android"})
+
+
+def _has_crash_dialog(raw):
+    """The post-action raw tree carries the system crash/ANR dialog (view ids android:id/aerr_*:
+    aerr_close, aerr_app_info, aerr_wait...). Language-independent; a share sheet or "Open with"
+    is also drawn by package `android` but has none of these."""
+    def walk(n):
+        if str(n.get("id") or "").startswith("android:id/aerr_"):
+            return True
+        return any(walk(c) for c in n.get("children") or ())
+    return any(walk(w.get("root") or {}) for w in (raw or {}).get("windows") or ())
+
+
+CRASH_DIALOG_WAIT_S = 2.0     # the dialog is drawn ~0.5-1 s after the app's window is gone (SM-N950F)
+
+
+def _crash_dialog_after(sess, post, raw):
+    """True when the screen the action left is the crash/ANR dialog. On a crash the app's window is
+    gone (an application window with no root) and the dialog comes a moment later, so in that
+    state read again, bounded; a share sheet (the app's window still has its tree) is decided at once."""
+    if post.pkg not in CRASH_SURFACES:
+        return False
+    if _has_crash_dialog(raw):
+        return True
+    if not any(w.get("type") == "application" and not w.get("root") for w in (raw or {}).get("windows") or ()):
+        return False
+    deadline = time.monotonic() + CRASH_DIALOG_WAIT_S
+    while time.monotonic() < deadline:
+        time.sleep(0.2)
+        if _has_crash_dialog(sess.tree()):
+            return True
+    return False
+
+
 NAVIGATION_KEYS = frozenset({3, 4, 187, "KEYCODE_HOME", "KEYCODE_BACK", "KEYCODE_APP_SWITCH"})
 
 
@@ -797,7 +827,7 @@ def finish(sess, a, method, reply, pre, t=None, warning=None, extra=None):
         out["loading_ms"] = loading_ms             # waited for a spinner the action brought up
     navigated = method in NAVIGATION_METHODS or (extra or {}).get("code") in NAVIGATION_KEYS
     if (new_screen and not navigated and not sess.ios and pre.get("pkg") and post.pkg != pre["pkg"]
-            and (post.pkg in CRASH_SURFACES or post.pkg == sess.home_pkg)):
+            and (_crash_dialog_after(sess, post, raw) or post.pkg == sess.home_pkg)):
         out["warning"] = (out.get("warning") + "; " if out.get("warning") else "") + \
             CRASH_HINT.format(pkg=pre["pkg"])
     if still_loading:
@@ -1060,7 +1090,7 @@ def cmd_scroll(a):
     if a.ref is None and a.target is None and not _locator(a):
         snap = sess.snap()
         e = _main_scroller(snap, a.direction)
-        pre = {"lines": S.flat_lines(snap), "sig": snap.sig}
+        pre = {"lines": S.flat_lines(snap), "sig": snap.sig, "pkg": snap.pkg}
         if e is None:
             # no blind swipe of the whole screen: it moved whatever was under the
             # finger (a hardened finance app: it pushed a tab strip out of the tree,
@@ -1251,7 +1281,7 @@ def cmd_scroll_to(a):
 def _scroll_into_view(sess, a, loc, first):
     """Scroll until ``loc`` is on screen -> (result dict or None, scrolls, last snap).
     The last snap is saved either way (the screen moved)."""
-    pre = {"lines": S.flat_lines(first), "sig": first.sig}
+    pre = {"lines": S.flat_lines(first), "sig": first.sig, "pkg": first.pkg}
     snap = first
     scrolls, direction = 0, getattr(a, "direction", None)
     tried_back = False
@@ -1738,7 +1768,7 @@ def _back_ios(a):
     e = min(backs, key=lambda x: (x.rect[1], x.rect[0]))
     res = R.Resolution(e, snap, "locator", via="back-button")
     t = Target(handle=res.handle, click=res.click, dump=snap.dump, tap=res.tap, res=res, pre=snap)
-    pre = {"lines": S.flat_lines(snap), "sig": snap.sig}
+    pre = {"lines": S.flat_lines(snap), "sig": snap.sig, "pkg": snap.pkg}
     try:
         r = _act(sess, t, action="click", settle=_settle(a), use_click=True)
     except UserError as e:

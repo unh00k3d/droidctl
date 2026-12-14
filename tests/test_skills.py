@@ -180,3 +180,32 @@ def test_render_skills_lines(capsys):
     assert "installed droidctl skills into ~/.claude/skills" in out
     assert "kept your edited /r/droidctl-debug/SKILL.md; droidctl skill install --force updates it" in out
     assert "kept /r/droidctl-ios/SKILL.md (not written by this droidctl); droidctl skill install --force replaces it" in out
+
+
+@pytest.mark.parametrize("val", ["", "0", "false", "No"])
+def test_opt_out_ignores_falsy_values(tmp_path, monkeypatch, val):
+    (tmp_path / "home" / ".claude").mkdir(parents=True)
+    monkeypatch.setenv("DROIDCTL_NO_SKILLS", val)
+    assert skills.install_default()["installed"] == NAMES
+
+
+def test_setup_device_failure_still_reports_the_skills(tmp_path, capsys, monkeypatch):
+    (tmp_path / "home" / ".claude").mkdir(parents=True)
+    from droidctl.core import UserError
+
+    def boom(a):
+        raise UserError("no phone", "no-device")
+    monkeypatch.setattr(cli, "_setup_device", boom)
+    with pytest.raises(UserError):
+        cli.cmd_setup(argparse.Namespace(device=None, json=True))
+    assert "installed droidctl skills" in capsys.readouterr().err
+
+
+def test_auto_setup_note_names_the_real_opt_out(tmp_path, capsys, monkeypatch):
+    from droidctl import act
+    monkeypatch.setattr(cli, "cmd_setup", lambda a: {"skills": {"installed": NAMES}})
+    s = act.Session.__new__(act.Session)
+    s.serial = None
+    s._setup()
+    err = capsys.readouterr().err
+    assert "DROIDCTL_NO_SKILLS=1" in err and "droidctl skill uninstall" in err and "--no-skills" not in err

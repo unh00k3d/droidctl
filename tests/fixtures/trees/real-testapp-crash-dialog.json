@@ -25,7 +25,7 @@
     "dump_ms": 69,
     "nodes": 22,
     "degraded": false,
-    "note": "TESTAPP crash: the 'has stopped' dialog (systemui) is up; the crashed app window has no root"
+    "note": "TESTAPP crash: the crash dialog is in package `android`, titled 'droidctl test app keeps stopping', with no application window (the crashed app's window has no root); package above is the first window (systemui)"
   },
   "tree": {
     "gen": 24,

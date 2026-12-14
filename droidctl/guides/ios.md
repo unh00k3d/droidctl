@@ -3,8 +3,8 @@ Assumes the `droidctl` skill's rules (`droidctl guide core` prints them).
 # droidctl on an iPhone (iOS 17+; a Mac with Xcode, or Linux / a Mac without Xcode)
 
 The same commands, with `-d UDID` (the hardware UDID `droidctl devices` shows, e.g. `00008101-…`,
-`backend ios`). `droidctl setup
--d UDID` is a guided checklist (Trust, Developer Mode, an Apple sign-in) that signs, installs
+`backend ios`).
+`droidctl setup -d UDID` is a guided checklist (Trust, Developer Mode, an Apple sign-in) that signs, installs
 and starts droidctl's runner; keep the phone unlocked.
 
 ## How iOS differs

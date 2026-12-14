@@ -303,3 +303,10 @@ def test_crashes_advice_is_android_only():
     for line in t.splitlines():
         if "crashes" in line:
             assert "Android" in line, line
+
+
+def test_guide_tool_text_starts_with_the_no_tool_note():
+    spec = next(s for s in mcp.tool_specs() if s["name"] == "guide")
+    blocks, payload, err = mcp.result_for(spec, {"ok": True, "topic": "debug", "text": "# debug\nbody"}, "# debug\nbody", 0)
+    assert blocks[0]["text"].startswith("Commands without a tool here") and "expect, mark, watch" in blocks[0]["text"]
+    assert payload["text"].startswith(mcp.GUIDE_NOTE)

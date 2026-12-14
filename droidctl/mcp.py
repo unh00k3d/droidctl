@@ -293,6 +293,16 @@ class Backend:
         return payload, text or json.dumps(payload, indent=1), proc.returncode
 
 
+GUIDE_NOTE = ("Commands without a tool here (e.g. expect, mark, watch, current, where, proxy) run in a "
+              "terminal: droidctl <command> ...")
+
+
+def with_guide_note(text):
+    """MCP-served topic text (the `guide` tool, droidctl://guide/<topic>): the guides describe the whole
+    CLI, and some commands have no tool."""
+    return text if text.startswith(GUIDE_NOTE) else f"{GUIDE_NOTE}\n\n{text}"
+
+
 def result_for(spec, payload, text, code):
     """-> (content blocks as dicts, structured payload, is_error)."""
     if isinstance(payload, dict) and payload.get("ok") is False and "error" in payload:
@@ -305,6 +315,9 @@ def result_for(spec, payload, text, code):
     if payload is None and code:
         return [{"type": "text", "text": text or "error"}], None, True
     blocks = []
+    if spec["name"] == "guide" and isinstance(payload, dict) and isinstance(payload.get("text"), str):
+        payload = dict(payload, text=with_guide_note(payload["text"]))
+        text = with_guide_note(text or payload["text"])
     if spec["name"] == "shot" and isinstance(payload, dict):
         data = payload.get("data")
         if not data and payload.get("path") and os.path.exists(payload["path"]):
@@ -458,7 +471,7 @@ def build_server(backend=None):
         if uri == "droidctl://guide":
             text = guide()
         elif uri.startswith("droidctl://guide/") and uri.rsplit("/", 1)[1] in GUIDE_TOPICS:
-            text = topic_text(uri.rsplit("/", 1)[1])
+            text = with_guide_note(topic_text(uri.rsplit("/", 1)[1]))
         else:
             raise ValueError(f"no resource {params.uri}")
         return types.ReadResourceResult(contents=[

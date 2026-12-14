@@ -118,7 +118,7 @@ def uninstall(root):
 
 
 def install_default():
-    if os.environ.get("DROIDCTL_NO_SKILLS"):
+    if os.environ.get("DROIDCTL_NO_SKILLS", "").strip().lower() not in ("", "0", "false", "no"):
         return None
     if not os.path.isdir(os.path.expanduser("~/.claude")):
         return None
