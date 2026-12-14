@@ -208,7 +208,7 @@ class Session:
         """The adbutils device, kept per session: it caches the shell_v2 feature check."""
         if self.ios:
             raise UserError("this command is not available on iOS yet", "unsupported",
-                            hint="IOS-INTEGRATION.md §6 lists what works on an iPhone")
+                            hint="droidctl guide ios lists what works on an iPhone")
         if self._adb_device is None:
             self._adb_device = dev.adb_device(self.serial)
         return self._adb_device
@@ -1243,7 +1243,7 @@ def _scroll_into_view(sess, a, loc, first):
         new = sess.build(r.get("tree") or sess.tree()) if r.get("performed") else snap
         if not r.get("performed") or S.flat_lines(new) == S.flat_lines(snap):
             # the end of the list: try the other way once
-            if tried_back or a.one_way:
+            if tried_back or getattr(a, "one_way", False):
                 break
             tried_back = True
             direction = {"down": "up", "up": "down", "left": "right", "right": "left"}[direction]
@@ -2325,7 +2325,7 @@ def cmd_crashes(a):
     sess = get_session(serial, auto_setup=False)
     if sess.ios:
         raise UserError("crashes is not available on iOS yet", "unsupported",
-                        hint="the phone's crash reports are a planned source (IOS-HANDOFF.md)")
+                        hint="on an iPhone, droidctl logs --pkg BUNDLE_ID shows its recent log lines")
     kinds = set(a.kind or C.KINDS)
     tags = [t for t, k in C.TAGS.items() if k in kinds]
     text = sess.shell(C.shell_command(tags), timeout=60)

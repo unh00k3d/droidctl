@@ -1171,3 +1171,18 @@ def test_cmd_crashes_on_an_iphone_is_unsupported_not_empty(home, monkeypatch):
     with pytest.raises(UserError) as e:
         act.cmd_crashes(args(pkg=None, since=None, kind=None, max=20, full=False))
     assert e.value.kind == "unsupported"
+
+
+def test_tap_scroll_at_a_list_end_fails_typed_not_internal(home, monkeypatch):
+    """tap/long-press have no --one-way; reaching the end must not raise AttributeError."""
+    s = session(monkeypatch, tree("duplicates_scroll-a"))
+    s._client.act_replies = [{"performed": False}] * 4
+    with pytest.raises(UserError) as e:
+        act.cmd_tap(args(text="No such row", scroll=True))
+    assert e.value.kind in ("not-found", "offscreen")
+
+
+def test_ios_only_hints_name_commands_not_repo_docs():
+    import inspect
+    src = inspect.getsource(act)
+    assert "IOS-INTEGRATION.md §6 lists" not in src and "planned source (IOS-HANDOFF.md)" not in src
