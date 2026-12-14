@@ -759,23 +759,36 @@ Any coordinates we print are always in device pixels.
 
 **Verification status (2026-09-27).** Everything above was verified on one device: the SM-N950F (Android 9 / API 28, rooted, USB passthrough into a VM). The API 30+ paths are **implemented but unverified**: device `takeScreenshot` (API 28 uses the host `screencap` fallback), `ime_enter` (API 28 uses `input keyevent 66`), `stateDescription`, `getUniqueId` (resolver tier 1), Android 13+ restricted settings, and API 34 `accessibilityDataSensitive`. Don't claim they work until they run on an API 30+ device or the (deferred) API 35 emulator.
 
-**Pending on-device checks (host-tested, no phone attached when they landed; run on the SM-N950F):**
-- `run --secret` (2026-12-13, `29e569b`+): the test app's password field gets the right value (DTA event) while
-  `run --json` output and `daemon.log` hold 0 copies of it; a secret on a field that refuses set_text skips the paste.
-- `teardown` with `proxy on` (2026-12-13): proxy-app's `list`/`status` match what they were before `proxy on`,
-  and droidctl-pt is gone (unit-tested on the fake phone only).
-- `snapshot --system`, then `back`: the result says `unchanged`/the real change, not the bars as removed.
-- `unconfirmed` (2026-12-13): start `uiautomator dump` mid-tap on the test app: its DTA log shows at most one
-  click, the next tap fails `unconfirmed`, and a `snapshot` lifts it. Seen live 2026-12-14 in another way: a tap
-  into `ui_hang` timed out, the next tap failed `unconfirmed`, a `snapshot` lifted it (the DTA half is still open).
-- `expect` (2026-12-13): on the test app, toggle a switch with `tap` (DTA logs the new state): `expect --checked`
-  passes exactly when DTA says it is on, and `--disabled` matches the `disabled_then_enabled` button before/after.
-- `crashes` (2026-12-14): the Java crash is **verified live** on the SM-N950F: the pid of the test app's DTA
-  click line equals the record's after `logcat -c` (e2e `test_crash_is_reported_…`); all 35 crash/ANR/native
-  entries on the phone parse (dumpsys counts 35), 0.5 s per call; MCP call verified. An ANR of the test app's own is not: `ui_hang`
-  plus key events produced none on the SM-N950F (Samsung waited out the 10 s hang). The ANR parser is tested on
-  real `system_app_anr` entries (same writer, other tag). Also unverified: API 30+ (new headers such as
-  `Process-Runtime`; the parser reads any `Key: value`, and an unknown format fails `unsupported`, never `[]`).
+**On-device checks of the 2026-12-13/14 batch (SM-N950F, API 28; ground truth from DTA, not droidctl):**
+- Verified live 2026-12-14:
+  - `run --secret`: the password field's DTA `text` event got the exact value (len 13, one event) while
+    `run --json` and `daemon.log` held 0 copies of the sentinel.
+  - `teardown` with `proxy on`: proxy-app's `status` and profile list were identical before `proxy on` and
+    after a full teardown; droidctl-pt gone. It found a real bug first (fixed, see below).
+  - `snapshot --system`, then `back` / `scroll down`: no system-bar element listed as removed.
+  - `unconfirmed`: a tap into `ui_hang` timed out; the next tap failed `unconfirmed`; DTA shows exactly one click
+    per sent tap (2 for 2); a `snapshot` cleared the record and the next tap was sent.
+  - `expect`: on `toggle`, `--checked`/`--unchecked` agreed with DTA's `state` before and after one tap (n==1);
+    `--disabled` held on `disabled_then_enabled`, `--enabled --timeout 6` passed at 2.4 s, matching DTA `enabled`;
+    `--gone` on an absent and a present label.
+  - `crashes`: the pid of the test app's DTA click line equals the record's after `logcat -c` (e2e
+    `test_crash_is_reported_…`); all 35 crash/ANR/native entries on the phone parse (dumpsys counts 35),
+    0.5 s per call; MCP call verified.
+- Found and fixed while verifying (2026-12-14):
+  - **Stale proxy record:** `proxy on` preferred a stored record (droidctl-pt's tag / state.json) over the
+    user's current selection even when droidctl-pt was no longer selected, so teardown put `prep` back over the
+    user's `test`. A stored record now counts only while droidctl-pt is selected or running; `off` keeps a
+    newer selection of the user's. (The user's selection was put back by hand.)
+  - **Moved adb forward:** waits and the cache's gen check open new connections to the session's port; after
+    the forward was re-made (an e2e run) they were refused while the old main connection still answered, so the
+    next `launch` failed `connection`. A refused new connection now reconnects the session and retries once.
+- Still open:
+  - `run --secret` on a field that refuses set_text skips the paste (unit-tested only).
+  - `crashes`: an ANR of the test app's own (`ui_hang` plus key events produced none: Samsung waited out the
+    10 s hang; the parser is tested on real `system_app_anr` entries, same writer); API 30+ formats.
+  - e2e run 2026-12-14 (Android, no Backend B): 96 passed, 1 xfail, 1 skip; 11 failed: `test_actions.py`'s 10 all
+    timed out waiting for the test app's window right after the crash tests (all 20 pass run alone), and
+    `test_sahibinden_snapshot_scroll_back` (the app opened on its "rate this app" dialog).
 
 ## TODO
 - [ ] **Id-less, label-less nested lists can't be re-resolved by ref** (found 2026-10-08 on a Galaxy S25, API 35, Backend B, in a hardened app's home screen). Three RecyclerViews, the main list and two nested inside it, have no resource id, no label and an empty `ctx`; the screen has a live ticker, so `gen` changes every second and the tier-0 fast path never applies. A ref from a snapshot one second old (`scroll down 10`) fails as `ambiguous` between all three, and each snapshot renumbers them. Their tree paths do differ (`[0]`, `[0,7]`, `[0,8]` under the pager's id), but `class+path` is off inside adapter lists by design (recycled rows, android_world's "never by index"). Options to weigh: identity by contents for containers (the labels of their first items: content, not position, but a scrolled list's contents change); allow `class+path` for containers (not rows) whose path stays the same between two snapshots on a proven-same screen; or take the fast path when only text changed (`gen` changes, but the handle and the skeleton don't). Must stay "unique or a typed error, never a guess". Workaround meanwhile: `scroll down` (main list) or a locator (`--role list --below "TEXT"`). Needs a test-app scenario that reproduces it (nested id-less RecyclerViews plus a ticker) before any fix, since its real-app fixture can't be committed.

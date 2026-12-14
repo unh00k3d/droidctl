@@ -192,6 +192,16 @@ def _ours(profiles):
     return next((p for p in profiles if str(p.get("name", "")).lower() == PROFILE.lower()), None)
 
 
+def _ours_in_effect(st, profiles):
+    """droidctl-pt is the selected (or running) profile: only then is a stored record the
+    user's real previous state. A droidctl-pt left behind while the user selected their own
+    profile holds a stale record (live 2026-12-14: it put `prep` back over the user's `test`)."""
+    ours = _ours(profiles)
+    if ours is None:
+        return False
+    return bool(ours.get("selected")) or str((st or {}).get("profile") or "").lower() == PROFILE.lower()
+
+
 def _wait_state(sess, want_profile, timeout):
     """Poll status until `want_profile` is connected; `error` fails at once."""
     deadline = time.monotonic() + timeout
@@ -345,8 +355,9 @@ def _on(a):
     # The phone's copy (droidctl-pt's tag) wins, then state.json, then the state just read.
     setup, pre, profiles = _install_keeping_state(sess, install=not getattr(a, "no_auto_setup", False),
                                                   timeout=a.timeout)
-    previous = (_device_record(profiles) or _local_record(sess.serial, _ours(profiles))
-                or _status_record(pre or {"state": "off"}, profiles))
+    stored = (_device_record(profiles) or _local_record(sess.serial, _ours(profiles))) \
+        if _ours_in_effect(pre, profiles) or _ours(profiles) is None else None
+    previous = stored or _status_record(pre or {"state": "off"}, profiles)
     previous = {k: v for k, v in previous.items() if k != "source"}
     dev.update_device_state(sess.serial, proxy_restore=previous)
     st = call(sess, "status")
@@ -393,6 +404,8 @@ def _off(a):
                 "text": "droidctl's proxy was not on; nothing changed"}
     active_ours = st.get("state") in ACTIVE and str(st.get("profile", "")).lower() == PROFILE.lower()
     took_over = st.get("state") in ACTIVE and not active_ours       # the user switched to their own profile
+    # the user selected their own profile while droidctl-pt stayed behind: theirs stands
+    moved_on = ours is not None and not _ours_in_effect(st, profiles)
     out = {"ok": True, "changed": True, "disconnected": False, "removed": False}
     if active_ours:
         call(sess, "disconnect")
@@ -404,17 +417,23 @@ def _off(a):
     warning = None
     if rec and took_over:
         warning = f"{st.get('profile')} is running (not droidctl's); the previous selection was left as is"
+    elif rec and moved_on:
+        warning = f"{st.get('profile') or 'another profile'} is selected (not droidctl's); it was left as is"
     elif rec and rec.get("profile_id"):
         warning = _restore(sess, rec, a.timeout)
     st = call(sess, "status")
     dev.pop_device_field(sess.serial, "proxy_restore")    # restored: forget the record
+    used = None if moved_on else rec               # a stale record was not put back
     out.update(state=st.get("state"), profile=st.get("profile"),
-               restored={k: (rec or {}).get(k) for k in ("state", "profile")},
-               restored_from=rec and rec.get("source", "local"))
+               restored={k: (used or {}).get(k) for k in ("state", "profile")},
+               restored_from=used and used.get("source", "local"))
     if warning:
         out["warning"] = warning
-    out["text"] = (f"proxy off; restored {out['restored']['profile'] or 'no selection'} "
-                   f"({out['restored']['state']}); now {st.get('state')} {st.get('profile') or ''}").rstrip()
+    if moved_on:
+        out["text"] = f"proxy off; kept {st.get('profile') or 'no selection'} ({st.get('state')})"
+    else:
+        out["text"] = (f"proxy off; restored {out['restored']['profile'] or 'no selection'} "
+                       f"({out['restored']['state']}); now {st.get('state')} {st.get('profile') or ''}").rstrip()
     return out
 
 

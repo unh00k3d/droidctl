@@ -305,6 +305,34 @@ def test_off_leaves_a_vpn_the_user_switched_to_alone(phone, capsys):
     assert "droidctl-pt" not in [p["name"] for p in app.profiles]
 
 
+def _leave_ours_behind_and_select(app, pid):
+    """droidctl-pt stays on the phone (a run that never turned it off) while the user selects
+    their own profile, VPN off (live 2026-12-14, SM-N950F: `prep` came back over `test`)."""
+    app.selected_id, app.active_id = pid, None
+
+
+def test_off_keeps_the_users_newer_selection_over_a_stale_record(phone, capsys):
+    _, app = phone
+    run(capsys, "proxy", "on", "--app", "com.android.chrome")      # records Work (connected)
+    _leave_ours_behind_and_select(app, "u-2")
+    r = run(capsys, "proxy", "off")
+    assert app.selected_id == "u-2" and app.active_id is None, "a stale record overrode the user's selection"
+    assert "droidctl-pt" not in [p["name"] for p in app.profiles]
+    assert "left as is" in r["warning"] and r["restored"] == {"state": None, "profile": None}
+    assert r["text"].startswith("proxy off; kept Home")
+
+
+def test_on_records_the_users_newer_selection_not_a_stale_one(phone, capsys):
+    _, app = phone
+    run(capsys, "proxy", "on", "--app", "com.android.chrome")
+    _leave_ours_behind_and_select(app, "u-2")
+    r = run(capsys, "proxy", "on", "--app", "com.android.chrome")
+    assert r["previous"] == {"state": "off", "profile": "Home"}
+    assert _our_tag(app) == "droidctl-restore:v1:u-2:off"
+    run(capsys, "proxy", "off")
+    assert app.selected_id == "u-2" and app.active_id is None
+
+
 def test_off_without_on_changes_nothing(phone, capsys):
     adb, app = phone
     before = app.snapshot()
