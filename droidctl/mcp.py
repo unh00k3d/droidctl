@@ -61,7 +61,7 @@ Drive an Android phone or an iPhone through its accessibility tree (the same too
 1. Call `snapshot` first. Each line is one element with a [ref]:
    `[4] row "Ada Lovelace · Lunch?"  actions=[Archive, Delete]`
    Regions (top bar / content / bottom bar / dialog / keyboard) group them.
-2. Act on refs: `tap {ref: 4}`, `type {ref: 2, content: "hello"}`, `action {ref: 4, name: "Delete"}`,
+2. Act on refs: `tap {ref: 4}`, `type {ref: 2, content: "hello"}`, `action {ref: 4, label: "Delete"}`,
    `scroll {direction: "down"}`, `key {key: "back"}`. Locators work too (text, id, desc).
    Every action reports what changed; you rarely need another snapshot right away.
 3. Refs are re-resolved against the live screen and never guessed by position. A ref that
@@ -180,7 +180,7 @@ def tool_specs(env=None):
         if required:
             schema["required"] = required
         specs.append({"name": name, "command": command,
-                      "description": desc or (helps.get(command) or "").capitalize(),
+                      "description": desc or (lambda h: h[:1].upper() + h[1:])(helps.get(command) or ""),
                       "inputSchema": schema, "annotations": annotations(name)})
     return specs
 
@@ -302,8 +302,29 @@ def result_for(spec, payload, text, code):
         if data:
             blocks.append({"type": "image", "data": data, "mimeType": "image/jpeg"})
             payload = {k: v for k, v in payload.items() if k != "data"}
-    blocks.insert(0, {"type": "text", "text": text or "ok"})
+    text = text or "ok"
+    if isinstance(payload, dict):
+        from droidctl.daemon import _fmt_between
+        extra = []
+        for label, val in (("warning", payload.get("warning")),
+                           ("toast", payload.get("toast") and f'"{payload["toast"]}"')):
+            if val and str(val).strip('"') not in text:
+                extra.append(f"{label}: {val}")
+        seen = [_fmt_between(b) for b in payload.get("between_calls") or [] if isinstance(b, dict)]
+        seen = [f for f in seen if f not in text]
+        if seen:
+            extra.append("between calls: " + "; ".join(seen))
+        if extra:
+            text += "\n" + "\n".join(extra)
+    blocks.insert(0, {"type": "text", "text": text})
     return blocks, payload if isinstance(payload, dict) else {"result": payload}, bool(code)
+
+
+def guide_examples(text):
+    """Every `name {key: ...}` in a guide text -> [(tool name, [argument keys])]."""
+    import re
+    return [(m.group(1), re.findall(r"(\w+):", m.group(2)))
+            for m in re.finditer(r"`(\w[\w-]*) \{([^}]*)\}`", text)]
 
 
 def guide():

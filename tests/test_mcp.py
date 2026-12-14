@@ -231,3 +231,31 @@ def test_read_only_tools_take_no_option_that_writes():
     blocks, _, _ = mcp.result_for(specs["tap"], {"ok": False, "error": {
         "kind": "unconfirmed", "message": "m", "data": {"dispatched": "no"}}}, "", 1)
     assert blocks[0]["text"].endswith("dispatched: no")
+
+
+def test_descriptions_keep_their_case():
+    tap = next(s for s in mcp.tool_specs() if s["name"] == "tap")
+    assert "ACTION_CLICK" in tap["description"] or "iOS" in tap["description"]
+
+
+def test_every_guide_example_is_a_valid_tool_call():
+    specs = {s["name"]: s for s in mcp.tool_specs()}
+    ex = mcp.guide_examples(mcp.guide())
+    assert ex
+    for name, keys in ex:
+        assert name in specs, name
+        assert set(keys) <= set(specs[name]["inputSchema"]["properties"]), (name, keys)
+
+
+def test_mcp_text_carries_warning_toast_and_between_calls():
+    payload = {"ok": True, "text": "unchanged", "warning": "still loading after 8 s",
+               "toast": "Saved", "between_calls": [{"type": "toast", "text": "Hi"}]}
+    blocks, _, _ = mcp.result_for({"name": "tap"}, payload, "unchanged", 0)
+    t = blocks[0]["text"]
+    assert "warning: still loading" in t and 'toast: "Saved"' in t and 'toast "Hi"' in t
+
+
+def test_mcp_text_does_not_repeat_a_warning():
+    payload = {"ok": True, "warning": "W1", "text": "x"}
+    blocks, _, _ = mcp.result_for({"name": "tap"}, payload, "x\n! W1", 0)
+    assert blocks[0]["text"].count("W1") == 1
