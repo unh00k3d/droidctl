@@ -1210,14 +1210,14 @@ def _fx(name):
 
 
 def test_landing_on_home_suggests_crashes(home, monkeypatch):
-    s = _landing(monkeypatch, "com.sec.android.app.launcher")
+    _landing(monkeypatch, "com.sec.android.app.launcher")
     out = act.cmd_tap(args(target=str(plus_ref())))
     assert out["new_screen"] and f"droidctl crashes --pkg {APP_PKG}" in out["warning"]
     assert "droidctl guide debug" in out["warning"]
 
 
 def test_new_app_that_is_not_home_gets_no_crash_hint(home, monkeypatch):
-    s = _landing(monkeypatch, "com.some.other.launcher")
+    _landing(monkeypatch, "com.some.other.launcher")
     out = act.cmd_tap(args(target=str(plus_ref())))
     assert out["new_screen"] and "crashes" not in (out.get("warning") or "")
 
@@ -1264,3 +1264,40 @@ def test_handled_without_change_points_at_logs(home, monkeypatch):
     s._client.act_replies = [{"performed": True, "clicked_event": True, "tree": tree("cart_inc-a")}]
     out = act.cmd_tap(args(target=str(plus_ref())))
     assert f"droidctl logs --pkg {APP_PKG}" in out["text"] and "do not tap again" in out["text"]
+
+
+def _navigation_session(monkeypatch):
+    s = session(monkeypatch, tree("cart_inc-a"), shell=_launcher_shell("com.sec.android.app.launcher"))
+    home_tree = _fx("real-launcher-home")
+    s._client.current = home_tree
+    s._client.call = lambda m, params=None, timeout=10.0, **kw: (
+        {"performed": True, "tree": home_tree} if m == "global_action" else {})
+    return s
+
+
+def test_home_command_landing_on_home_gets_no_crash_hint(home, monkeypatch):
+    s = _navigation_session(monkeypatch)
+    out = act.cmd_home(args())
+    assert out["new_screen"] and "crashes" not in (out.get("warning") or "")
+    assert not any(" ".join(c).startswith(RESOLVE) for c in s.shell_calls)
+
+
+def test_back_out_of_the_app_gets_no_crash_hint(home, monkeypatch):
+    _navigation_session(monkeypatch)
+    out = act.cmd_back(args())
+    assert out["new_screen"] and "crashes" not in (out.get("warning") or "")
+
+
+def test_press_home_key_gets_no_crash_hint(home, monkeypatch):
+    s = _navigation_session(monkeypatch)
+    out = act.cmd_press(args(key="KEYCODE_HOME"))
+    assert out["new_screen"] and "crashes" not in (out.get("warning") or "")
+    assert out["code"] == "KEYCODE_HOME"
+
+
+def test_not_performed_into_another_package_does_not_tap_by_position(home, monkeypatch):
+    s = session(monkeypatch, tree("cart_inc-a"))
+    s._client.act_replies = [{"performed": False, "tree": _fx("real-launcher-home")}]
+    out = act.cmd_tap(args(target=str(plus_ref())))
+    assert "the screen is now com.sec.android.app.launcher" in out["warning"]
+    assert s._client.count("gesture") == 0

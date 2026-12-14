@@ -686,6 +686,11 @@ CRASH_HINT = ("the app may have crashed: droidctl crashes --pkg {pkg} --since 2m
               "(then droidctl logs --pkg {pkg} --level E; more: droidctl guide debug)")
 
 
+# An action that leaves the app on purpose: landing on the launcher after it is not a crash.
+NAVIGATION_METHODS = frozenset({"home", "back", "recents"})
+NAVIGATION_KEYS = frozenset({3, 4, 187, "KEYCODE_HOME", "KEYCODE_BACK", "KEYCODE_APP_SWITCH"})
+
+
 def finish(sess, a, method, reply, pre, t=None, warning=None, extra=None):
     """Build the post-action snapshot, diff it against `pre`, save it, shape the result."""
     tree = (reply or {}).get("tree")
@@ -781,7 +786,8 @@ def finish(sess, a, method, reply, pre, t=None, warning=None, extra=None):
         out["screen_warnings"] = post.warnings
     if loading_ms:
         out["loading_ms"] = loading_ms             # waited for a spinner the action brought up
-    if (new_screen and not sess.ios and pre.get("pkg") and post.pkg != pre["pkg"]
+    navigated = method in NAVIGATION_METHODS or (extra or {}).get("code") in NAVIGATION_KEYS
+    if (new_screen and not navigated and not sess.ios and pre.get("pkg") and post.pkg != pre["pkg"]
             and post.pkg == sess.home_pkg):
         out["warning"] = (out.get("warning") + "; " if out.get("warning") else "") + \
             CRASH_HINT.format(pkg=pre["pkg"])
