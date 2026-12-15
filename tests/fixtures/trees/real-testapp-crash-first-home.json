@@ -1,0 +1,1158 @@
+{
+ "meta": {
+  "name": "real-testapp-crash-first-home",
+  "captured": "2026-12-15T09:08:17+00:00",
+  "manufacturer": "samsung",
+  "model": "SM-N950F",
+  "sdk": 28,
+  "release": "9",
+  "screen": {
+   "w": 1080,
+   "h": 2220,
+   "density": 420,
+   "rotation": 0,
+   "on": true,
+   "locked": false
+  },
+  "agent": {
+   "version": "0.4.3",
+   "versionCode": 11
+  },
+  "package": "com.sec.android.app.launcher",
+  "activity": null,
+  "not_important": false,
+  "settled": false,
+  "dump_ms": 18,
+  "nodes": 39,
+  "degraded": false,
+  "note": "TESTAPP crash, the FIRST crash in over 60 s (Android 9 shows 'keeps stopping' only for a repeat within 60 s): no dialog; 1.07 s after the tap the launcher is up (raw agent tree, read right after real-testapp-crash-early's frame)"
+ },
+ "tree": {
+  "gen": 1206,
+  "dump": 346362934,
+  "degraded": false,
+  "ms": 18,
+  "nodes": 39,
+  "screen": {
+   "w": 1080,
+   "h": 2220,
+   "density": 420,
+   "rotation": 0,
+   "on": true,
+   "locked": false
+  },
+  "windows": [
+   {
+    "id": 2228,
+    "type": "system",
+    "layer": 3,
+    "bounds": [
+     0,
+     2094,
+     1080,
+     2220
+    ],
+    "title": "Navigation bar",
+    "pkg": "com.android.systemui",
+    "root": {
+     "handle": 1,
+     "class": "android.widget.FrameLayout",
+     "pkg": "com.android.systemui",
+     "id": "com.android.systemui:id/navigation_bar_frame",
+     "bounds": [
+      0,
+      2094,
+      1080,
+      2220
+     ],
+     "flags": [
+      "enabled"
+     ],
+     "actions": [
+      "select",
+      "clear_selection",
+      "show_on_screen"
+     ],
+     "children": [
+      {
+       "handle": 5,
+       "class": "android.widget.FrameLayout",
+       "bounds": [
+        0,
+        2094,
+        1080,
+        2220
+       ],
+       "drawingOrder": 1,
+       "flags": [
+        "enabled"
+       ],
+       "actions": [
+        "select",
+        "clear_selection",
+        "show_on_screen"
+       ],
+       "children": [
+        {
+         "handle": 17,
+         "class": "android.widget.ImageView",
+         "id": "com.android.systemui:id/recent_apps",
+         "desc": "Recents",
+         "bounds": [
+          118,
+          2094,
+          357,
+          2220
+         ],
+         "drawingOrder": 1,
+         "flags": [
+          "clickable",
+          "focusable",
+          "enabled"
+         ],
+         "actions": [
+          "focus",
+          "select",
+          "clear_selection",
+          "set_selection",
+          "show_on_screen",
+          "click",
+          "long_click"
+         ]
+        },
+        {
+         "handle": 18,
+         "class": "android.widget.ImageView",
+         "id": "com.android.systemui:id/back",
+         "desc": "Back",
+         "bounds": [
+          723,
+          2094,
+          962,
+          2220
+         ],
+         "drawingOrder": 2,
+         "flags": [
+          "clickable",
+          "longClickable",
+          "focusable",
+          "enabled"
+         ],
+         "actions": [
+          "focus",
+          "select",
+          "clear_selection",
+          "set_selection",
+          "show_on_screen",
+          "click",
+          "long_click"
+         ]
+        },
+        {
+         "handle": 19,
+         "class": "android.widget.ImageView",
+         "id": "com.android.systemui:id/home",
+         "desc": "Home",
+         "bounds": [
+          420,
+          2094,
+          659,
+          2220
+         ],
+         "drawingOrder": 8,
+         "flags": [
+          "clickable",
+          "focusable",
+          "enabled"
+         ],
+         "actions": [
+          "focus",
+          "select",
+          "clear_selection",
+          "set_selection",
+          "show_on_screen",
+          "click",
+          "long_click"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": 2216,
+    "type": "type_-1",
+    "layer": 2,
+    "bounds": [
+     1038,
+     470,
+     1080,
+     899
+    ],
+    "pkg": "com.samsung.android.app.cocktailbarservice",
+    "root": {
+     "handle": 2,
+     "class": "android.widget.FrameLayout",
+     "pkg": "com.samsung.android.app.cocktailbarservice",
+     "bounds": [
+      1013,
+      470,
+      1080,
+      899
+     ],
+     "flags": [
+      "enabled"
+     ],
+     "actions": [
+      "select",
+      "clear_selection",
+      "show_on_screen"
+     ],
+     "children": [
+      {
+       "handle": 6,
+       "class": "android.widget.FrameLayout",
+       "id": "com.samsung.android.app.cocktailbarservice:id/trigger_layout",
+       "desc": "Edge panel handle",
+       "tooltip": "Edge panel handle",
+       "bounds": [
+        1069,
+        470,
+        1080,
+        899
+       ],
+       "drawingOrder": 4,
+       "flags": [
+        "enabled"
+       ],
+       "actions": [
+        "select",
+        "clear_selection",
+        "set_selection",
+        "show_on_screen",
+        "show_tooltip"
+       ]
+      },
+      {
+       "handle": 7,
+       "class": "android.view.View",
+       "id": "com.samsung.android.app.cocktailbarservice:id/out_touch_region_view",
+       "bounds": [
+        1118,
+        470,
+        1080,
+        899
+       ],
+       "size": [
+        0,
+        429
+       ],
+       "visible": false,
+       "drawingOrder": 1,
+       "flags": [
+        "clickable",
+        "enabled"
+       ],
+       "actions": [
+        "select",
+        "clear_selection",
+        "click",
+        "show_on_screen"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": 2229,
+    "type": "system",
+    "layer": 1,
+    "bounds": [
+     0,
+     0,
+     1080,
+     63
+    ],
+    "pkg": "com.android.systemui",
+    "root": {
+     "handle": 3,
+     "class": "android.widget.FrameLayout",
+     "pkg": "com.android.systemui",
+     "bounds": [
+      0,
+      0,
+      1080,
+      63
+     ],
+     "flags": [
+      "enabled"
+     ],
+     "actions": [
+      "select",
+      "clear_selection",
+      "show_on_screen"
+     ],
+     "children": [
+      {
+       "handle": 8,
+       "class": "android.widget.FrameLayout",
+       "id": "com.android.systemui:id/status_bar",
+       "pane": "Status bar",
+       "bounds": [
+        0,
+        0,
+        1080,
+        63
+       ],
+       "drawingOrder": 1,
+       "flags": [
+        "enabled"
+       ],
+       "actions": [
+        "select",
+        "clear_selection",
+        "show_on_screen"
+       ],
+       "children": [
+        {
+         "handle": 20,
+         "class": "android.widget.TextView",
+         "id": "com.android.systemui:id/clock",
+         "text": "12:08",
+         "desc": "12:08",
+         "bounds": [
+          57,
+          1,
+          165,
+          63
+         ],
+         "size": [
+          108,
+          63
+         ],
+         "drawingOrder": 2,
+         "flags": [
+          "enabled"
+         ],
+         "actions": [
+          "select",
+          "clear_selection",
+          "set_selection",
+          "show_on_screen"
+         ]
+        },
+        {
+         "handle": 21,
+         "class": "android.widget.ImageView",
+         "desc": "Weather notification: 7° Kayabaşı",
+         "bounds": [
+          165,
+          1,
+          215,
+          63
+         ],
+         "size": [
+          50,
+          63
+         ],
+         "drawingOrder": 3,
+         "flags": [
+          "enabled"
+         ],
+         "actions": [
+          "select",
+          "clear_selection",
+          "set_selection",
+          "show_on_screen"
+         ]
+        },
+        {
+         "handle": 22,
+         "class": "android.widget.ImageView",
+         "desc": "Android system notification: Certificate authority installed",
+         "bounds": [
+          215,
+          1,
+          265,
+          63
+         ],
+         "size": [
+          50,
+          63
+         ],
+         "drawingOrder": 4,
+         "flags": [
+          "enabled"
+         ],
+         "actions": [
+          "select",
+          "clear_selection",
+          "set_selection",
+          "show_on_screen"
+         ]
+        },
+        {
+         "handle": 23,
+         "class": "android.widget.ImageView",
+         "desc": "الجزيرة 360 notification: دراما سورية جديدة.. حصريا",
+         "bounds": [
+          265,
+          1,
+          315,
+          63
+         ],
+         "size": [
+          50,
+          63
+         ],
+         "drawingOrder": 5,
+         "flags": [
+          "enabled"
+         ],
+         "actions": [
+          "select",
+          "clear_selection",
+          "set_selection",
+          "show_on_screen"
+         ]
+        },
+        {
+         "handle": 24,
+         "class": "android.widget.ImageView",
+         "desc": "Ringer silent.",
+         "bounds": [
+          863,
+          3,
+          901,
+          61
+         ],
+         "drawingOrder": 13,
+         "flags": [
+          "enabled"
+         ],
+         "actions": [
+          "select",
+          "clear_selection",
+          "set_selection",
+          "show_on_screen"
+         ]
+        },
+        {
+         "handle": 25,
+         "class": "android.widget.FrameLayout",
+         "id": "com.android.systemui:id/wifi_combo",
+         "desc": "Wi-Fi signal full.",
+         "bounds": [
+          901,
+          3,
+          955,
+          61
+         ],
+         "drawingOrder": 14,
+         "flags": [
+          "enabled"
+         ],
+         "actions": [
+          "select",
+          "clear_selection",
+          "set_selection",
+          "show_on_screen"
+         ]
+        },
+        {
+         "handle": 26,
+         "class": "android.widget.ImageView",
+         "id": "com.android.systemui:id/mobile_signal",
+         "desc": "Phone signal full.",
+         "bounds": [
+          955,
+          13,
+          994,
+          50
+         ],
+         "drawingOrder": 15,
+         "flags": [
+          "enabled"
+         ],
+         "actions": [
+          "select",
+          "clear_selection",
+          "set_selection",
+          "show_on_screen"
+         ]
+        },
+        {
+         "handle": 27,
+         "class": "android.widget.LinearLayout",
+         "id": "com.android.systemui:id/battery",
+         "desc": "Battery charging, 90 percent.",
+         "bounds": [
+          1002,
+          1,
+          1023,
+          63
+         ],
+         "size": [
+          21,
+          63
+         ],
+         "drawingOrder": 17,
+         "flags": [
+          "enabled"
+         ],
+         "actions": [
+          "select",
+          "clear_selection",
+          "set_selection",
+          "show_on_screen"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": 2225,
+    "type": "application",
+    "layer": 0,
+    "bounds": [
+     0,
+     0,
+     1080,
+     2220
+    ],
+    "title": "One UI Home",
+    "pkg": "com.sec.android.app.launcher",
+    "active": true,
+    "focused": true,
+    "root": {
+     "handle": 4,
+     "class": "android.widget.FrameLayout",
+     "pkg": "com.sec.android.app.launcher",
+     "bounds": [
+      0,
+      0,
+      1080,
+      2220
+     ],
+     "flags": [
+      "enabled"
+     ],
+     "actions": [
+      "select",
+      "clear_selection",
+      "show_on_screen"
+     ],
+     "children": [
+      {
+       "handle": 9,
+       "class": "android.appwidget.AppWidgetHostView",
+       "desc": "Search",
+       "bounds": [
+        38,
+        1138,
+        1038,
+        1461
+       ],
+       "size": [
+        1280,
+        413
+       ],
+       "drawingOrder": 23,
+       "flags": [
+        "longClickable",
+        "enabled"
+       ],
+       "actions": [
+        "select",
+        "clear_selection",
+        "long_click",
+        "set_selection",
+        "show_on_screen"
+       ],
+       "children": [
+        {
+         "handle": 28,
+         "class": "android.widget.ImageView",
+         "pkg": "com.google.android.googlequicksearchbox",
+         "id": "com.google.android.googlequicksearchbox:id/googleapp_search_widget_background",
+         "desc": "Google Search",
+         "bounds": [
+          38,
+          1250,
+          1038,
+          1348
+         ],
+         "size": [
+          1280,
+          126
+         ],
+         "drawingOrder": 1,
+         "flags": [
+          "clickable",
+          "focusable",
+          "enabled"
+         ],
+         "actions": [
+          "focus",
+          "select",
+          "clear_selection",
+          "click",
+          "set_selection",
+          "show_on_screen"
+         ]
+        },
+        {
+         "handle": 29,
+         "class": "android.widget.ImageButton",
+         "pkg": "com.google.android.googlequicksearchbox",
+         "id": "com.google.android.googlequicksearchbox:id/googleapp_search_widget_google_logo_28dp",
+         "desc": "Google app",
+         "tooltip": "Google app",
+         "bounds": [
+          38,
+          1250,
+          136,
+          1348
+         ],
+         "size": [
+          126,
+          126
+         ],
+         "drawingOrder": 5,
+         "flags": [
+          "clickable",
+          "focusable",
+          "enabled"
+         ],
+         "actions": [
+          "focus",
+          "select",
+          "clear_selection",
+          "click",
+          "set_selection",
+          "show_on_screen",
+          "show_tooltip"
+         ]
+        },
+        {
+         "handle": 30,
+         "class": "android.widget.ImageButton",
+         "pkg": "com.google.android.googlequicksearchbox",
+         "id": "com.google.android.googlequicksearchbox:id/googleapp_search_widget_voice_btn",
+         "desc": "Voice search",
+         "tooltip": "Voice search",
+         "bounds": [
+          841,
+          1250,
+          940,
+          1348
+         ],
+         "size": [
+          126,
+          126
+         ],
+         "drawingOrder": 11,
+         "flags": [
+          "clickable",
+          "focusable",
+          "enabled"
+         ],
+         "actions": [
+          "focus",
+          "select",
+          "clear_selection",
+          "click",
+          "set_selection",
+          "show_on_screen",
+          "show_tooltip"
+         ]
+        },
+        {
+         "handle": 31,
+         "class": "android.widget.ImageButton",
+         "pkg": "com.google.android.googlequicksearchbox",
+         "id": "com.google.android.googlequicksearchbox:id/googleapp_search_widget_lens_btn",
+         "desc": "Camera search",
+         "tooltip": "Camera search",
+         "bounds": [
+          940,
+          1250,
+          1038,
+          1348
+         ],
+         "size": [
+          126,
+          126
+         ],
+         "drawingOrder": 12,
+         "flags": [
+          "clickable",
+          "focusable",
+          "enabled"
+         ],
+         "actions": [
+          "focus",
+          "select",
+          "clear_selection",
+          "click",
+          "set_selection",
+          "show_on_screen",
+          "show_tooltip"
+         ]
+        }
+       ]
+      },
+      {
+       "handle": 10,
+       "class": "android.appwidget.AppWidgetHostView",
+       "desc": "Weather",
+       "bounds": [
+        239,
+        157,
+        837,
+        1134
+       ],
+       "size": [
+        766,
+        1251
+       ],
+       "drawingOrder": 24,
+       "flags": [
+        "longClickable",
+        "enabled"
+       ],
+       "actions": [
+        "select",
+        "clear_selection",
+        "long_click",
+        "set_selection",
+        "show_on_screen"
+       ],
+       "children": [
+        {
+         "handle": 32,
+         "class": "android.widget.RelativeLayout",
+         "pkg": "com.sec.android.daemonapp",
+         "id": "com.sec.android.daemonapp:id/widget_main_layout",
+         "desc": "Current location, Kayabaşı, Current temperature7°, Mostly Cloudy, Weather, Last updated 15 December 11:41",
+         "bounds": [
+          239,
+          157,
+          837,
+          1134
+         ],
+         "size": [
+          766,
+          1251
+         ],
+         "drawingOrder": 1,
+         "flags": [
+          "clickable",
+          "focusable",
+          "enabled"
+         ],
+         "actions": [
+          "focus",
+          "select",
+          "clear_selection",
+          "click",
+          "set_selection",
+          "show_on_screen"
+         ],
+         "children": [
+          {
+           "handle": 36,
+           "class": "android.widget.TextView",
+           "id": "com.sec.android.daemonapp:id/widget_current_temp",
+           "text": "7°",
+           "bounds": [
+            496,
+            379,
+            626,
+            548
+           ],
+           "size": [
+            152,
+            197
+           ],
+           "drawingOrder": 1,
+           "flags": [
+            "enabled"
+           ],
+           "actions": [
+            "select",
+            "clear_selection",
+            "set_selection",
+            "show_on_screen"
+           ]
+          },
+          {
+           "handle": 37,
+           "class": "android.widget.TextView",
+           "id": "com.sec.android.daemonapp:id/widget_current_city_name",
+           "text": "Kayabaşı",
+           "bounds": [
+            464,
+            813,
+            611,
+            862
+           ],
+           "size": [
+            171,
+            57
+           ],
+           "drawingOrder": 3,
+           "flags": [
+            "enabled"
+           ],
+           "actions": [
+            "select",
+            "clear_selection",
+            "set_selection",
+            "show_on_screen"
+           ]
+          },
+          {
+           "handle": 38,
+           "class": "android.widget.TextView",
+           "id": "com.sec.android.daemonapp:id/widget_update_text",
+           "text": "Updated 15/12 11:41",
+           "bounds": [
+            371,
+            870,
+            657,
+            911
+           ],
+           "size": [
+            333,
+            48
+           ],
+           "drawingOrder": 9,
+           "flags": [
+            "enabled"
+           ],
+           "actions": [
+            "select",
+            "clear_selection",
+            "set_selection",
+            "show_on_screen"
+           ]
+          },
+          {
+           "handle": 39,
+           "class": "android.widget.Button",
+           "id": "com.sec.android.daemonapp:id/widget_refresh_icon_touch_area",
+           "desc": "Update weather",
+           "bounds": [
+            626,
+            832,
+            742,
+            948
+           ],
+           "size": [
+            135,
+            135
+           ],
+           "drawingOrder": 13,
+           "flags": [
+            "clickable",
+            "enabled"
+           ],
+           "actions": [
+            "select",
+            "clear_selection",
+            "click",
+            "show_on_screen"
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "handle": 11,
+       "class": "android.widget.FrameLayout",
+       "desc": "Phone",
+       "bounds": [
+        38,
+        1465,
+        234,
+        1788
+       ],
+       "drawingOrder": 22,
+       "flags": [
+        "clickable",
+        "longClickable",
+        "focusable",
+        "enabled"
+       ],
+       "actions": [
+        "focus",
+        "select",
+        "clear_selection",
+        "click",
+        "long_click",
+        "set_selection",
+        "show_on_screen",
+        {
+         "id": 2131886104,
+         "label": "Move item"
+        }
+       ],
+       "children": [
+        {
+         "handle": 33,
+         "class": "android.widget.TextView",
+         "id": "com.sec.android.app.launcher:id/iconview_titleView",
+         "text": "Phone",
+         "bounds": [
+          77,
+          1648,
+          195,
+          1705
+         ],
+         "drawingOrder": 1,
+         "flags": [
+          "enabled"
+         ],
+         "actions": [
+          "select",
+          "clear_selection",
+          "set_selection",
+          "show_on_screen"
+         ]
+        }
+       ]
+      },
+      {
+       "handle": 12,
+       "class": "android.widget.FrameLayout",
+       "desc": "My EE",
+       "bounds": [
+        1102,
+        1465,
+        1080,
+        1788
+       ],
+       "size": [
+        196,
+        323
+       ],
+       "visible": false,
+       "drawingOrder": 27,
+       "flags": [
+        "clickable",
+        "longClickable",
+        "focusable",
+        "enabled"
+       ],
+       "actions": [
+        "focus",
+        "select",
+        "clear_selection",
+        "click",
+        "long_click",
+        "set_selection",
+        "show_on_screen",
+        {
+         "id": 2131886104,
+         "label": "Move item"
+        }
+       ],
+       "children": [
+        {
+         "handle": 34,
+         "class": "android.widget.TextView",
+         "id": "com.sec.android.app.launcher:id/iconview_titleView",
+         "text": "My EE",
+         "bounds": [
+          1143,
+          1648,
+          1080,
+          1705
+         ],
+         "size": [
+          114,
+          57
+         ],
+         "visible": false,
+         "drawingOrder": 1,
+         "flags": [
+          "enabled"
+         ],
+         "actions": [
+          "select",
+          "clear_selection",
+          "set_selection",
+          "show_on_screen"
+         ]
+        }
+       ]
+      },
+      {
+       "handle": 13,
+       "class": "android.widget.FrameLayout",
+       "desc": "BT Sport",
+       "bounds": [
+        1303,
+        1465,
+        1080,
+        1788
+       ],
+       "size": [
+        196,
+        323
+       ],
+       "visible": false,
+       "drawingOrder": 26,
+       "flags": [
+        "clickable",
+        "longClickable",
+        "focusable",
+        "enabled"
+       ],
+       "actions": [
+        "focus",
+        "select",
+        "clear_selection",
+        "click",
+        "long_click",
+        "set_selection",
+        "show_on_screen",
+        {
+         "id": 2131886104,
+         "label": "Move item"
+        }
+       ],
+       "children": [
+        {
+         "handle": 35,
+         "class": "android.widget.TextView",
+         "id": "com.sec.android.app.launcher:id/iconview_titleView",
+         "text": "BT Sport",
+         "bounds": [
+          1322,
+          1648,
+          1080,
+          1705
+         ],
+         "size": [
+          158,
+          57
+         ],
+         "visible": false,
+         "drawingOrder": 1,
+         "flags": [
+          "enabled"
+         ],
+         "actions": [
+          "select",
+          "clear_selection",
+          "set_selection",
+          "show_on_screen"
+         ]
+        }
+       ]
+      },
+      {
+       "handle": 14,
+       "class": "android.widget.FrameLayout",
+       "desc": "Messages",
+       "bounds": [
+        38,
+        1854,
+        369,
+        2094
+       ],
+       "drawingOrder": 31,
+       "flags": [
+        "clickable",
+        "longClickable",
+        "focusable",
+        "enabled"
+       ],
+       "actions": [
+        "focus",
+        "select",
+        "clear_selection",
+        "click",
+        "long_click",
+        "set_selection",
+        "show_on_screen",
+        {
+         "id": 2131886104,
+         "label": "Move item"
+        }
+       ]
+      },
+      {
+       "handle": 15,
+       "class": "android.widget.FrameLayout",
+       "desc": "Play Store",
+       "bounds": [
+        374,
+        1854,
+        705,
+        2094
+       ],
+       "drawingOrder": 30,
+       "flags": [
+        "clickable",
+        "longClickable",
+        "focusable",
+        "enabled"
+       ],
+       "actions": [
+        "focus",
+        "select",
+        "clear_selection",
+        "click",
+        "long_click",
+        "set_selection",
+        "show_on_screen",
+        {
+         "id": 2131886104,
+         "label": "Move item"
+        }
+       ]
+      },
+      {
+       "handle": 16,
+       "class": "android.widget.FrameLayout",
+       "desc": "Camera",
+       "bounds": [
+        710,
+        1854,
+        1041,
+        2094
+       ],
+       "drawingOrder": 29,
+       "flags": [
+        "clickable",
+        "longClickable",
+        "focusable",
+        "enabled"
+       ],
+       "actions": [
+        "focus",
+        "select",
+        "clear_selection",
+        "click",
+        "long_click",
+        "set_selection",
+        "show_on_screen",
+        {
+         "id": 2131886104,
+         "label": "Move item"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

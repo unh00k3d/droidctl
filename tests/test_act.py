@@ -1364,6 +1364,25 @@ def test_crash_dialog_that_is_drawn_late_still_gets_the_hint(home, monkeypatch):
     assert len(calls) >= 2                        # the dialog was found by reading again
 
 
+def test_first_crash_without_a_dialog_gets_the_hint(home, monkeypatch):
+    """Live (SM-N950F, 2026-12-15): Android 9 shows "keeps stopping" only for a repeat crash within
+    60 s. A first crash leaves the rootless window, then the launcher (~1 s after the tap), no dialog."""
+    pre = _fx("testapp-crash")
+    s, calls = _crash_tap_session(monkeypatch, pre, [_fx("real-testapp-crash-first-home")])
+    out = act.cmd_tap(args(target=str(_crash_button(pre))))
+    assert f"droidctl crashes --pkg {APP_PKG}" in out["warning"]
+
+
+def test_dying_window_that_goes_elsewhere_gets_no_hint(home, monkeypatch):
+    """The rootless window went away and an ordinary app (not home, no dialog) is up: no hint, and
+    the wait stops at once."""
+    pre = _fx("testapp-crash")
+    s, calls = _crash_tap_session(monkeypatch, pre, [_fx("real-settings-main"), _fx("real-testapp-crash-dialog")])
+    out = act.cmd_tap(args(target=str(_crash_button(pre))))
+    assert "crashes" not in (out.get("warning") or "")
+    assert len(calls) == 1
+
+
 def test_rootless_window_of_another_app_costs_no_wait(home, monkeypatch):
     """Entering an app whose tree can't be read leaves a rootless application window too, but under
     that app's title, not the screen the tap ran on: no 2 s of re-reads, no hint."""

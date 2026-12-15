@@ -1,0 +1,10 @@
+screen com.sec.android.app.launcher "One UI Home"  sig=04b1  keyboard=hidden  dialog=no  1080x2220
+-- top bar
+[1] widget "Weather · Current location, Kayabaşı, Current temperature7°, Mostly Cloudy, Wea…"   [2] button "Update weather"
+-- content
+[3] widget "Search" long-press   [4] button "Google Search"   [5] button "Google app"   [6] button "Voice search"   [7] button "Camera search"
+[8] button "Phone" actions=[Move item]
+[9] button "Messages" actions=[Move item]   [10] button "Play Store" actions=[Move item]   [11] button "Camera" actions=[Move item]
+! overlap [4] [5]
+! overlap [4] [6]
+! overlap [4] [7]

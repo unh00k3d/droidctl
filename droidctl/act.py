@@ -723,9 +723,11 @@ def _dying_window(raw, title):
 
 
 def _crash_dialog_after(sess, post, raw, title=None):
-    """True when the screen the action left is the crash/ANR dialog. On a crash the app's window is
-    gone (an application window with no root) and the dialog comes a moment later, so in that
-    state read again, bounded; a share sheet (the app's window still has its tree) is decided at once."""
+    """True when the screen the action left is the crash/ANR dialog, or the app's window was dying
+    and the home screen came next. On a crash the app's window is first rootless; then Android 9 shows
+    "keeps stopping" only for a repeat crash within 60 s (~2.4 s after the tap), and a first crash
+    just closes the app (launcher ~1 s after the tap; SM-N950F 2026-12-15). In that state read again,
+    bounded; a share sheet (the app's window still has its tree) is decided at once."""
     if post.pkg not in CRASH_SURFACES:
         return False
     if _has_crash_dialog(raw):
@@ -741,6 +743,8 @@ def _crash_dialog_after(sess, post, raw, title=None):
             return False
         if _has_crash_dialog(again):
             return True
+        if not _dying_window(again, title):
+            return bool(sess.home_pkg) and S.build(again, system=sess.system).pkg == sess.home_pkg
     return False
 
 
