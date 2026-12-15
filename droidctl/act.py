@@ -722,30 +722,32 @@ def _dying_window(raw, title):
     return False
 
 
-def _crash_dialog_after(sess, post, raw, title=None):
-    """True when the screen the action left is the crash/ANR dialog, or the app's window was dying
-    and the home screen came next. On a crash the app's window is first rootless; then Android 9 shows
+def _crash_landing(sess, post, raw, title=None):
+    """The tree that shows the app the action ran in crashed, or None. That is the crash/ANR dialog,
+    or the home screen. On a crash the app's window is first rootless; then Android 9 shows
     "keeps stopping" only for a repeat crash within 60 s (~2.4 s after the tap), and a first crash
     just closes the app (launcher ~1 s after the tap; SM-N950F 2026-12-15). In that state read again,
-    bounded; a share sheet (the app's window still has its tree) is decided at once."""
+    bounded, and return the read that settles it (the result reports that screen, not the empty frame
+    between). A share sheet (the app's window still has its tree) is decided at once."""
     if post.pkg not in CRASH_SURFACES:
-        return False
+        return raw if post.pkg == sess.home_pkg else None
     if _has_crash_dialog(raw):
-        return True
+        return raw
     if not _dying_window(raw, title):
-        return False
+        return None
     deadline = time.monotonic() + CRASH_DIALOG_WAIT_S
     while time.monotonic() < deadline:
         time.sleep(0.2)
         try:
             again = sess.tree()
         except Exception:                 # the action already ran: a failed extra read only drops the hint
-            return False
+            return None
         if _has_crash_dialog(again):
-            return True
+            return again
         if not _dying_window(again, title):
-            return bool(sess.home_pkg) and S.build(again, system=sess.system).pkg == sess.home_pkg
-    return False
+            home = sess.home_pkg
+            return again if home and S.build(again, system=sess.system).pkg == home else None
+    return None
 
 
 NAVIGATION_KEYS = frozenset({3, 4, 187, "KEYCODE_HOME", "KEYCODE_BACK", "KEYCODE_APP_SWITCH"})
@@ -802,6 +804,25 @@ def finish(sess, a, method, reply, pre, t=None, warning=None, extra=None):
         post, changes, new_screen, again = _catch_up(sess, pre, post)
         raw = again if again is not None else raw
         changed = bool(changes) or new_screen
+    # The app the action ran in crashed: report the screen that shows it (the dialog, or home), not
+    # the empty frame between, and say how to look into it (CRASH_HINT, below).
+    navigated = method in NAVIGATION_METHODS or (extra or {}).get("code") in NAVIGATION_KEYS
+    crashed = False
+    # (not from a system surface: "Close app" on the crash dialog, or a tap in the shade, lands on home)
+    if (new_screen and not navigated and not sess.ios and pre.get("pkg") and post.pkg != pre["pkg"]
+            and pre["pkg"] not in CRASH_SURFACES):
+        landed = _crash_landing(sess, post, raw, pre.get("title"))
+        if landed is not None:
+            crashed = True
+            if landed is not raw:
+                evseq, raw, was = post.evseq, landed, post.pkg
+                post = sess.build(raw)
+                post.evseq = evseq
+                if warning:                   # cmd_tap's "the screen is now <pkg>" named the frame between
+                    warning = warning.replace(f"the screen is now {was}", f"the screen is now {post.pkg}")
+                changes = S.diff(pre, post) if pre.get("lines") else []
+                new_screen = bool(pre.get("sig")) and pre.get("sig") != post.sig
+                changed = bool(changes) or new_screen
     sess.save(post)
     # The app received the click, but nothing on screen shows it (a click that only
     # logs, starts work in the background, or opens a share sheet later). A bare
@@ -847,9 +868,7 @@ def finish(sess, a, method, reply, pre, t=None, warning=None, extra=None):
         out["screen_warnings"] = post.warnings
     if loading_ms:
         out["loading_ms"] = loading_ms             # waited for a spinner the action brought up
-    navigated = method in NAVIGATION_METHODS or (extra or {}).get("code") in NAVIGATION_KEYS
-    if (new_screen and not navigated and not sess.ios and pre.get("pkg") and post.pkg != pre["pkg"]
-            and (_crash_dialog_after(sess, post, raw, pre.get("title")) or post.pkg == sess.home_pkg)):
+    if crashed:
         out["warning"] = (out.get("warning") + "; " if out.get("warning") else "") + \
             CRASH_HINT.format(pkg=pre["pkg"])
     if still_loading:

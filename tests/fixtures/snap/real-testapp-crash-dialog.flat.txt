@@ -1,2 +1,4 @@
-screen com.android.systemui  sig=ea87  keyboard=hidden  dialog=no
-(no elements: nothing on screen is labelled or actionable)
+screen android "droidctl test app keeps stopping"  sig=d46a  keyboard=hidden  dialog=yes
+[1] text  "droidctl test app keeps stopping"
+[2] button  "App info"
+[3] button  "Close app"

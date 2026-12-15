@@ -469,6 +469,11 @@ def _classify(wins, snap, system):
             w.kind = "system" if system else "skip"
         elif big and w.raw.get("root") and (main is None or w.layer > main.layer):
             w.kind = "system"        # notification shade, keyguard: they *are* the screen
+        elif w.type == "system" and w.raw.get("root") and w.raw.get("focused"):
+            # a system dialog holding the input: "app keeps stopping", "isn't responding" (package
+            # `android`, SM-N950F); skipping it showed an empty screen with its buttons unreachable
+            w.kind = "dialog"
+            snap.dialog = True
         else:
             w.kind = "system" if system else "skip"
 

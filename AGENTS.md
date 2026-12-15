@@ -304,6 +304,9 @@ Waits block on the phone and return the moment the condition holds (no polling).
   `time` phone-local with its offset; `stack` is capped. `--since` counts on the phone's clock.
   An app that vanished after a tap: `crashes --pkg <app> --since 5m` says whether it crashed and
   why. The format is verified on Android 9.
+- When an action crashes the app, its result already says so (`warning`) and shows the screen
+  that follows: the home screen, or (a repeat crash within a minute, Android 9) the "keeps
+  stopping" dialog with `Close app` / `App info`.
 - Not on iOS (`unsupported`): read `logs --pkg BUNDLE_ID --level E` there.
 
 ### `logs`: the app's logcat

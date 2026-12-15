@@ -758,3 +758,12 @@ def test_a_screen_seen_only_in_part_is_printed_in_full_next_time(monkeypatch, tm
 def test_shot_takes_its_output_path_positionally():
     a = cli.build_parser().parse_args(["shot", "/tmp/x.png"])
     assert a.out_path == "/tmp/x.png" and a.out is None
+
+
+def test_system_crash_dialog_holding_the_input_is_the_screen():
+    """Real capture (SM-N950F): "keeps stopping" is a small `system` window of package `android`,
+    focused. Skipped like other system windows, the screen read as empty and its buttons were
+    unreachable; it is a dialog, and the screen is it."""
+    snap = S.build(json.loads((TREES / "real-testapp-crash-dialog.json").read_text())["tree"])
+    assert snap.pkg == "android" and snap.dialog
+    assert {e.label_full for e in snap.elements if e.role == "button"} == {"App info", "Close app"}

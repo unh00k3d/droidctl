@@ -1309,8 +1309,9 @@ def test_landing_on_the_crash_dialog_suggests_crashes(home, monkeypatch):
     s = session(monkeypatch, tree("cart_inc-a"), shell=_launcher_shell("com.sec.android.app.launcher"))
     s._client.act_replies = [{"performed": True, "clicked_event": True, "tree": _fx("real-testapp-crash-dialog")}]
     out = act.cmd_tap(args(target=str(plus_ref())))
-    assert out["screen"]["pkg"] == "com.android.systemui"
+    assert out["screen"]["pkg"] == "android" and out["screen"]["dialog"]
     assert f"droidctl crashes --pkg {APP_PKG}" in out["warning"]
+    assert '"Close app"' in out["text"]           # the dialog's buttons are on the result's screen
     assert not any(" ".join(c).startswith(RESOLVE) for c in s.shell_calls)
 
 
@@ -1362,6 +1363,9 @@ def test_crash_dialog_that_is_drawn_late_still_gets_the_hint(home, monkeypatch):
     out = act.cmd_tap(args(target=str(_crash_button(pre))))
     assert f"droidctl crashes --pkg {APP_PKG}" in out["warning"]
     assert len(calls) >= 2                        # the dialog was found by reading again
+    # the result is the dialog, not the empty frame before it, and the next action resolves on it
+    assert out["screen"]["pkg"] == "android" and '"Close app"' in out["text"]
+    assert s.state["pkg"] == "android"
 
 
 def test_first_crash_without_a_dialog_gets_the_hint(home, monkeypatch):
@@ -1371,6 +1375,7 @@ def test_first_crash_without_a_dialog_gets_the_hint(home, monkeypatch):
     s, calls = _crash_tap_session(monkeypatch, pre, [_fx("real-testapp-crash-first-home")])
     out = act.cmd_tap(args(target=str(_crash_button(pre))))
     assert f"droidctl crashes --pkg {APP_PKG}" in out["warning"]
+    assert out["screen"]["pkg"] == "com.sec.android.app.launcher" and out["refs"] > 0
 
 
 def test_dying_window_that_goes_elsewhere_gets_no_hint(home, monkeypatch):
@@ -1381,6 +1386,30 @@ def test_dying_window_that_goes_elsewhere_gets_no_hint(home, monkeypatch):
     out = act.cmd_tap(args(target=str(_crash_button(pre))))
     assert "crashes" not in (out.get("warning") or "")
     assert len(calls) == 1
+
+
+def test_not_performed_crash_names_the_screen_that_followed(home, monkeypatch):
+    """Live: a crash makes ACTION_CLICK report performed:false; the warning named the empty frame
+    between (com.android.systemui), not the screen the result shows."""
+    pre = _fx("testapp-crash")
+    s, calls = _crash_tap_session(monkeypatch, pre, [_fx("real-testapp-crash-first-home")])
+    s._client.act_replies[0]["performed"] = False
+    out = act.cmd_tap(args(target=str(_crash_button(pre))))
+    assert "the screen is now com.sec.android.app.launcher" in out["warning"]
+    assert "systemui" not in out["warning"]
+    assert f"droidctl crashes --pkg {APP_PKG}" in out["warning"]
+    assert s._client.count("gesture") == 0
+
+
+def test_close_app_on_the_crash_dialog_is_not_a_crash(home, monkeypatch):
+    """Live: "Close app" on the dialog lands on the launcher; that dismissed a system dialog."""
+    dialog = _fx("real-testapp-crash-dialog")
+    s = session(monkeypatch, dialog, shell=_launcher_shell("com.sec.android.app.launcher"))
+    s._client.act_replies = [{"performed": True, "clicked_event": True, "tree": _fx("real-launcher-home")}]
+    close = next(e.ref for e in S.build(dialog).elements if e.label_full == "Close app")
+    out = act.cmd_tap(args(target=str(close)))
+    assert out["screen"]["pkg"] == "com.sec.android.app.launcher"
+    assert "crashes" not in (out.get("warning") or "")
 
 
 def test_rootless_window_of_another_app_costs_no_wait(home, monkeypatch):
@@ -1411,7 +1440,7 @@ def test_crash_check_reads_the_tree_the_catch_up_read(home, monkeypatch):
     dialog = _fx("real-testapp-crash-dialog")
     s.tree = lambda *x, **kw: dialog
     out = act.cmd_tap(args(target=str(_crash_button(pre))))
-    assert out["screen"]["pkg"] == "com.android.systemui"
+    assert out["screen"]["pkg"] == "android"
     assert f"droidctl crashes --pkg {APP_PKG}" in out["warning"]
 
 
