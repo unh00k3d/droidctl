@@ -535,9 +535,9 @@ def _settle(a):
 def _pre_lines(sess, t):
     """What the agent last saw: the fresh pre-action snapshot if we took one, else the saved state."""
     if t is not None and t.pre is not None:
-        return {"lines": S.flat_lines(t.pre), "sig": t.pre.sig, "pkg": t.pre.pkg}
+        return {"lines": S.flat_lines(t.pre), "sig": t.pre.sig, "pkg": t.pre.pkg, "title": t.pre.title}
     st = sess.state or {}
-    return {"lines": st.get("lines", []), "sig": st.get("sig"), "pkg": st.get("pkg")}
+    return {"lines": st.get("lines", []), "sig": st.get("sig"), "pkg": st.get("pkg"), "title": st.get("title")}
 
 
 def _event_summary(events):
@@ -579,17 +579,20 @@ def _moved_on(events, pre):
 
 
 def _catch_up(sess, pre, post):
-    """Re-read the tree (bounded, only in the lagging case above) until it changes."""
+    """Re-read the tree (bounded, only in the lagging case above) until it changes.
+    Returns the raw tree too (None when nothing was re-read): the crash check reads its windows."""
+    raw = None
     deadline = time.monotonic() + CATCH_UP_S
     changes, new_screen = [], False
     while time.monotonic() < deadline:
         time.sleep(0.15)
-        post = sess.build(sess.tree())
+        raw = sess.tree()
+        post = sess.build(raw)
         changes = S.diff(pre, post) if pre.get("lines") else []
         new_screen = bool(pre.get("sig")) and pre.get("sig") != post.sig
         if (changes or new_screen) and not _transitional(post):
             break
-    return post, changes, new_screen
+    return post, changes, new_screen, raw
 
 
 LOADING_WAIT_S = 8.0        # iOS: a spinner the action brought up (a real app's login: 6 s; rates: < 1 s)
@@ -709,7 +712,17 @@ def _has_crash_dialog(raw):
 CRASH_DIALOG_WAIT_S = 2.0     # the dialog is drawn ~0.5-1 s after the app's window is gone (SM-N950F)
 
 
-def _crash_dialog_after(sess, post, raw):
+def _dying_window(raw, title):
+    """The app's own window left with no root: right after a crash it is still there, rootless, under
+    the title of the screen the action ran on ('s:crash', SM-N950F 2026-12-15). Entering another app
+    whose tree can't be read is rootless too, but under that app's title: no wait for it."""
+    for w in (raw or {}).get("windows") or ():
+        if w.get("type") == "application" and not w.get("root") and (not title or w.get("title") == title):
+            return True
+    return False
+
+
+def _crash_dialog_after(sess, post, raw, title=None):
     """True when the screen the action left is the crash/ANR dialog. On a crash the app's window is
     gone (an application window with no root) and the dialog comes a moment later, so in that
     state read again, bounded; a share sheet (the app's window still has its tree) is decided at once."""
@@ -717,12 +730,16 @@ def _crash_dialog_after(sess, post, raw):
         return False
     if _has_crash_dialog(raw):
         return True
-    if not any(w.get("type") == "application" and not w.get("root") for w in (raw or {}).get("windows") or ()):
+    if not _dying_window(raw, title):
         return False
     deadline = time.monotonic() + CRASH_DIALOG_WAIT_S
     while time.monotonic() < deadline:
         time.sleep(0.2)
-        if _has_crash_dialog(sess.tree()):
+        try:
+            again = sess.tree()
+        except Exception:                 # the action already ran: a failed extra read only drops the hint
+            return False
+        if _has_crash_dialog(again):
             return True
     return False
 
@@ -778,7 +795,8 @@ def finish(sess, a, method, reply, pre, t=None, warning=None, extra=None):
         if changed:
             loading_ms += late_ms
     if not changed and _moved_on(events, pre):
-        post, changes, new_screen = _catch_up(sess, pre, post)
+        post, changes, new_screen, again = _catch_up(sess, pre, post)
+        raw = again if again is not None else raw
         changed = bool(changes) or new_screen
     sess.save(post)
     # The app received the click, but nothing on screen shows it (a click that only
@@ -827,7 +845,7 @@ def finish(sess, a, method, reply, pre, t=None, warning=None, extra=None):
         out["loading_ms"] = loading_ms             # waited for a spinner the action brought up
     navigated = method in NAVIGATION_METHODS or (extra or {}).get("code") in NAVIGATION_KEYS
     if (new_screen and not navigated and not sess.ios and pre.get("pkg") and post.pkg != pre["pkg"]
-            and (_crash_dialog_after(sess, post, raw) or post.pkg == sess.home_pkg)):
+            and (_crash_dialog_after(sess, post, raw, pre.get("title")) or post.pkg == sess.home_pkg)):
         out["warning"] = (out.get("warning") + "; " if out.get("warning") else "") + \
             CRASH_HINT.format(pkg=pre["pkg"])
     if still_loading:
@@ -1090,7 +1108,7 @@ def cmd_scroll(a):
     if a.ref is None and a.target is None and not _locator(a):
         snap = sess.snap()
         e = _main_scroller(snap, a.direction)
-        pre = {"lines": S.flat_lines(snap), "sig": snap.sig, "pkg": snap.pkg}
+        pre = {"lines": S.flat_lines(snap), "sig": snap.sig, "pkg": snap.pkg, "title": snap.title}
         if e is None:
             # no blind swipe of the whole screen: it moved whatever was under the
             # finger (a hardened finance app: it pushed a tab strip out of the tree,
@@ -1281,7 +1299,7 @@ def cmd_scroll_to(a):
 def _scroll_into_view(sess, a, loc, first):
     """Scroll until ``loc`` is on screen -> (result dict or None, scrolls, last snap).
     The last snap is saved either way (the screen moved)."""
-    pre = {"lines": S.flat_lines(first), "sig": first.sig, "pkg": first.pkg}
+    pre = {"lines": S.flat_lines(first), "sig": first.sig, "pkg": first.pkg, "title": first.title}
     snap = first
     scrolls, direction = 0, getattr(a, "direction", None)
     tried_back = False
@@ -1768,7 +1786,7 @@ def _back_ios(a):
     e = min(backs, key=lambda x: (x.rect[1], x.rect[0]))
     res = R.Resolution(e, snap, "locator", via="back-button")
     t = Target(handle=res.handle, click=res.click, dump=snap.dump, tap=res.tap, res=res, pre=snap)
-    pre = {"lines": S.flat_lines(snap), "sig": snap.sig, "pkg": snap.pkg}
+    pre = {"lines": S.flat_lines(snap), "sig": snap.sig, "pkg": snap.pkg, "title": snap.title}
     try:
         r = _act(sess, t, action="click", settle=_settle(a), use_click=True)
     except UserError as e:

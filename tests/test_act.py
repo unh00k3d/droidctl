@@ -1327,21 +1327,72 @@ def test_android_package_without_the_crash_dialog_gets_no_hint(home, monkeypatch
     assert "crashes" not in (out.get("warning") or "")
 
 
-def test_crash_dialog_that_is_drawn_late_still_gets_the_hint(home, monkeypatch):
-    """Live (SM-N950F): right after the Crash tap the app's window is an application window with
-    no root and systemui is on top; the `android` dialog window (aerr_*) is drawn ~1 s later."""
-    s = session(monkeypatch, tree("cart_inc-a"), shell=_launcher_shell("com.sec.android.app.launcher"))
-    dialog = _fx("real-testapp-crash-dialog")
-    early = dict(dialog, windows=[w for w in dialog["windows"] if w.get("pkg") != "android"]
-                 + [{"id": 1, "type": "application", "layer": 0, "bounds": [0, 0, 1080, 2220]}])
+def _crash_tap_session(monkeypatch, pre_tree, reads):
+    """Tap on `pre_tree` whose reply is the real first frame after the Crash tap (SM-N950F: the app's
+    window rootless under its title 's:crash', no dialog yet); later reads return `reads` in turn."""
+    s = session(monkeypatch, pre_tree, shell=_launcher_shell("com.sec.android.app.launcher"))
+    early = _fx("real-testapp-crash-early")
     s._client.act_replies = [{"performed": True, "clicked_event": True, "tree": early}]
-    s._client.current = early                     # the first read: still no dialog
-    reads = []
-    real_tree = s.tree
-    s.tree = lambda *x, **kw: (reads.append(1), setattr(s._client, "current", dialog) if len(reads) > 1 else None,
-                               real_tree(*x, **kw))[2]
+    later = list(reads)
+    calls = []
+
+    def read(*x, **kw):
+        calls.append(1)
+        if later:
+            nxt = later.pop(0)
+            if isinstance(nxt, Exception):
+                raise nxt
+            s._client.current = nxt
+        return s._client.current
+    s.tree = read
     monkeypatch.setattr(act, "CRASH_DIALOG_WAIT_S", 1.0)
+    return s, calls
+
+
+def _crash_button(pre_tree):
+    return next(e.ref for e in S.build(pre_tree).elements if e.label_full == "Crash" and e.role != "heading")
+
+
+def test_crash_dialog_that_is_drawn_late_still_gets_the_hint(home, monkeypatch):
+    """Live (SM-N950F, 2026-12-15): the first read after the Crash tap has the app's window rootless
+    under the crashed screen's title and no dialog; the dialog (android, aerr_*) comes later."""
+    pre = _fx("testapp-crash")
+    dialog = _fx("real-testapp-crash-dialog")
+    s, calls = _crash_tap_session(monkeypatch, pre, [_fx("real-testapp-crash-early"), dialog])
+    out = act.cmd_tap(args(target=str(_crash_button(pre))))
+    assert f"droidctl crashes --pkg {APP_PKG}" in out["warning"]
+    assert len(calls) >= 2                        # the dialog was found by reading again
+
+
+def test_rootless_window_of_another_app_costs_no_wait(home, monkeypatch):
+    """Entering an app whose tree can't be read leaves a rootless application window too, but under
+    that app's title, not the screen the tap ran on: no 2 s of re-reads, no hint."""
+    pre = tree("cart_inc-a")
+    s, calls = _crash_tap_session(monkeypatch, pre, [])
     out = act.cmd_tap(args(target=str(plus_ref())))
+    assert "crashes" not in (out.get("warning") or "")
+    assert calls == []
+
+
+def test_a_failed_read_while_waiting_for_the_dialog_only_drops_the_hint(home, monkeypatch):
+    pre = _fx("testapp-crash")
+    s, calls = _crash_tap_session(monkeypatch, pre, [_fx("real-testapp-crash-early"),
+                                                     UserError("gone", "connection")])
+    out = act.cmd_tap(args(target=str(_crash_button(pre))))
+    assert out["ok"] and "crashes" not in (out.get("warning") or "")
+
+
+def test_crash_check_reads_the_tree_the_catch_up_read(home, monkeypatch):
+    """The settled reply still showed the old screen and the events said it moved on: the catch-up
+    read is the screen the result reports, so the crash check reads that tree, not the reply's."""
+    pre = _fx("testapp-crash")
+    s = session(monkeypatch, pre, shell=_launcher_shell("com.sec.android.app.launcher"))
+    s._client.act_replies = [{"performed": True, "clicked_event": True, "tree": pre,
+                              "events": [{"type": "window_state", "class": "dev.droidctl.testapp.OtherActivity"}]}]
+    dialog = _fx("real-testapp-crash-dialog")
+    s.tree = lambda *x, **kw: dialog
+    out = act.cmd_tap(args(target=str(_crash_button(pre))))
+    assert out["screen"]["pkg"] == "com.android.systemui"
     assert f"droidctl crashes --pkg {APP_PKG}" in out["warning"]
 
 
